@@ -12,21 +12,21 @@
     "semantic_hash": ""
   },
   "desktop/src/core/capabilities.rs": {
-    "mtime": 1797466977.5430512,
-    "seen": 1797467044.9851134,
-    "ast_hash": "7d1fe151186ed9534f10eb8e0fb9f2a5",
+    "mtime": 1797484840.8367531,
+    "seen": 1797513159.6581633,
+    "ast_hash": "ca340d7883b8b91ce94e28cb136677b1",
     "semantic_hash": ""
   },
   "desktop/src/core/command.rs": {
-    "mtime": 1797478536.123513,
-    "seen": 1797478921.8619368,
-    "ast_hash": "f530e4c36d8c869a8adbd359e31faea3",
+    "mtime": 1797514506.7719994,
+    "seen": 1797514634.7465036,
+    "ast_hash": "19d926e73d9d6607752d5fb9ae08e9f2",
     "semantic_hash": ""
   },
   "desktop/src/core/dock.rs": {
-    "mtime": 1797481944.2983875,
-    "seen": 1797483602.1056552,
-    "ast_hash": "5cdfb186d9aeb32f278f0b6a5d15c6cb",
+    "mtime": 1797512775.8674347,
+    "seen": 1797513159.6581633,
+    "ast_hash": "d5201785561e8d57c6cac8b0649b1ed6",
     "semantic_hash": ""
   },
   "desktop/src/core/image.rs": {
@@ -36,9 +36,9 @@
     "semantic_hash": ""
   },
   "desktop/src/core/mod.rs": {
-    "mtime": 1797482893.9023647,
-    "seen": 1797483602.1056552,
-    "ast_hash": "5d4d92914a03782f691c7dbc784af7dd",
+    "mtime": 1797514520.8236358,
+    "seen": 1797514634.7465036,
+    "ast_hash": "a44d1f0f495dc9a57aaac103160ed860",
     "semantic_hash": ""
   },
   "desktop/src/platform/linux/mod.rs": {
@@ -144,9 +144,9 @@
     "semantic_hash": "f5ad852acee7f2382f22d0c654f4802c"
   },
   "doc/ARCHITECTURE.md": {
-    "mtime": 1797483041.9226272,
-    "seen": 1797483602.1056552,
-    "ast_hash": "3a072e746ceb924d988193ce3a597853",
+    "mtime": 1797483992.4967499,
+    "seen": 1797484336.8695812,
+    "ast_hash": "a97283c8459510116e37d2315f1a8e95",
     "semantic_hash": ""
   },
   "doc/BRIEFING.md": {
@@ -156,27 +156,27 @@
     "semantic_hash": "c493a97b416c6fbcca3601b21afc5a16"
   },
   "doc/DECISIONS.md": {
-    "mtime": 1797480392.9884565,
-    "seen": 1797483602.1056552,
-    "ast_hash": "2bd1568db0501ead0b8656c0d7f09262",
+    "mtime": 1797513714.9365747,
+    "seen": 1797514634.7475035,
+    "ast_hash": "c59d6323ff0c3f8380ca54a00efe3132",
     "semantic_hash": ""
   },
   "doc/DESIGN.md": {
-    "mtime": 1797480528.3672185,
-    "seen": 1797483602.1056552,
-    "ast_hash": "20591212f007b054792b39a375da719f",
+    "mtime": 1797513767.1149068,
+    "seen": 1797514634.7475035,
+    "ast_hash": "b00d5c6a6ce06d0c17763f68c4f5997f",
     "semantic_hash": ""
   },
   "doc/PLATFORM-INTEGRATION.md": {
-    "mtime": 1797480392.9901297,
-    "seen": 1797483602.1056552,
-    "ast_hash": "ac8a667e708a8009a90ae6e53c1e9a7e",
+    "mtime": 1797513343.9235759,
+    "seen": 1797514634.7475035,
+    "ast_hash": "92a263c17c2217bf2737e0ba43ad8164",
     "semantic_hash": ""
   },
   "doc/PRD.md": {
-    "mtime": 1797480408.2182658,
-    "seen": 1797483602.1056552,
-    "ast_hash": "ad823bf8e86a5521cfa57289b32861f0",
+    "mtime": 1797513714.9375744,
+    "seen": 1797514634.7475035,
+    "ast_hash": "ba50475a4275c2e3a8362179e3316bc2",
     "semantic_hash": ""
   },
   "doc/QUALITY.md": {
@@ -510,9 +510,9 @@
     "semantic_hash": ""
   },
   "desktop/src/config/store.rs": {
-    "mtime": 1797481958.4713292,
-    "seen": 1797483602.1056552,
-    "ast_hash": "ec816ead0561d01bd78ab2a8947ce397",
+    "mtime": 1797513557.0676167,
+    "seen": 1797514634.7465036,
+    "ast_hash": "2ac75494ab5b2aac0fd4b3f340d38f16",
     "semantic_hash": ""
   },
   "desktop/src/diagnostics/logging.rs": {
@@ -576,9 +576,9 @@
     "semantic_hash": ""
   },
   "doc/CHANGELOG.md": {
-    "mtime": 1797483041.9236248,
-    "seen": 1797483602.1056552,
-    "ast_hash": "afafa0e172365608831883f5a09908d8",
+    "mtime": 1797514201.1949198,
+    "seen": 1797514634.7475035,
+    "ast_hash": "7be5f7f83b4a054c4b9f0ec3646c7744",
     "semantic_hash": ""
   },
   "desktop/assets/brand/icon-256.png": {
@@ -612,9 +612,9 @@
     "semantic_hash": ""
   },
   "desktop/src/application/view.rs": {
-    "mtime": 1797482804.083532,
-    "seen": 1797483602.1056552,
-    "ast_hash": "e4d69f44bc7eb030ce483f762449675d",
+    "mtime": 1797514556.8884275,
+    "seen": 1797514634.7465036,
+    "ast_hash": "1837eef4becdf91d2f446b9dd03096d4",
     "semantic_hash": ""
   },
   "desktop/src/icons/cache.rs": {
@@ -702,15 +702,15 @@
     "semantic_hash": ""
   },
   "desktop/src/platform/windows/notifications.rs": {
-    "mtime": 1797482919.7724977,
-    "seen": 1797483602.1056552,
-    "ast_hash": "634aac4c4539836d38e0839bb0dc8b16",
+    "mtime": 1797485243.64499,
+    "seen": 1797513159.6581633,
+    "ast_hash": "2bb2a7064c2a74c8c3f1b42a7c817f8c",
     "semantic_hash": ""
   },
   "desktop/src/platform/windows/probe.rs": {
-    "mtime": 1797479518.5248108,
-    "seen": 1797479779.5604434,
-    "ast_hash": "81a51362340d2bed97504bdcdb7446c8",
+    "mtime": 1797484840.8377552,
+    "seen": 1797513159.6581633,
+    "ast_hash": "47b2c8a7a5b07d2ff32006c347420277",
     "semantic_hash": ""
   },
   "desktop/src/platform/windows/tray.rs": {
@@ -720,9 +720,9 @@
     "semantic_hash": ""
   },
   "desktop/src/platform/windows/window_manager.rs": {
-    "mtime": 1797476439.779536,
-    "seen": 1797478921.8619368,
-    "ast_hash": "4bbb97e39d3e639feaa28bd0c0d5d082",
+    "mtime": 1797485404.0344217,
+    "seen": 1797513159.6581633,
+    "ast_hash": "3455adfad7a74f163f197800577b8571",
     "semantic_hash": ""
   },
   "desktop/src/presentation/control_center.rs": {
@@ -732,9 +732,9 @@
     "semantic_hash": ""
   },
   "desktop/src/presentation/control_center/mapping.rs": {
-    "mtime": 1797482595.1843123,
-    "seen": 1797483602.1056552,
-    "ast_hash": "2a6dd0e164d38ad94e9ecb1bae6afdbc",
+    "mtime": 1797513585.5524428,
+    "seen": 1797514634.7465036,
+    "ast_hash": "51db2137c9f37b28cb54c3a08f2f1fce",
     "semantic_hash": ""
   },
   "desktop/src/presentation/control_center/render_test.rs": {
@@ -750,9 +750,9 @@
     "semantic_hash": ""
   },
   "desktop/src/presentation/dock_painter.rs": {
-    "mtime": 1797481888.1038105,
-    "seen": 1797483602.1056552,
-    "ast_hash": "fe129d59c7a2af893707ea598392ce4c",
+    "mtime": 1797513085.2339797,
+    "seen": 1797513159.6581633,
+    "ast_hash": "978e8b94bb348694c03f5db90b177d42",
     "semantic_hash": ""
   },
   "desktop/src/presentation/dock_painter/scene.rs": {
@@ -768,9 +768,9 @@
     "semantic_hash": ""
   },
   "desktop/src/presentation/dock_painter/tests.rs": {
-    "mtime": 1797481888.0952091,
-    "seen": 1797483602.1056552,
-    "ast_hash": "4d6d60bb538028e0514566bd17124f36",
+    "mtime": 1797513818.8755953,
+    "seen": 1797514634.7475035,
+    "ast_hash": "8fc869ab6a5b53bb4d7283fa563b96fa",
     "semantic_hash": ""
   },
   "desktop/src/presentation/dock_painter/text.rs": {
@@ -780,9 +780,9 @@
     "semantic_hash": ""
   },
   "desktop/src/presentation/tokens.rs": {
-    "mtime": 1797479966.5447226,
-    "seen": 1797480133.9743862,
-    "ast_hash": "1ae56768de15b0aee320675c4904cc18",
+    "mtime": 1797513825.796808,
+    "seen": 1797514634.7475035,
+    "ast_hash": "3250139cc4ef021676172cec7b48fef8",
     "semantic_hash": ""
   },
   "doc/COMPETITIVE-ANALYSIS.md": {
@@ -798,9 +798,9 @@
     "semantic_hash": ""
   },
   "desktop/src/application/island.rs": {
-    "mtime": 1797482893.9023647,
-    "seen": 1797483602.1056552,
-    "ast_hash": "facc997beb505c95652a91c4737ba9f5",
+    "mtime": 1797484818.2779841,
+    "seen": 1797513159.657159,
+    "ast_hash": "9191a7244002b25e969bd0ec0f93cac2",
     "semantic_hash": ""
   },
   "desktop/src/core/media.rs": {
@@ -834,9 +834,9 @@
     "semantic_hash": ""
   },
   "desktop/src/platform/windows/island_window.rs": {
-    "mtime": 1797480490.3624394,
-    "seen": 1797483602.1056552,
-    "ast_hash": "679fc1b1f8a7fd2286aa5468cde68cea",
+    "mtime": 1797484776.6457024,
+    "seen": 1797513159.6581633,
+    "ast_hash": "b8fba48781ec3f82cd5c40780fe3b765",
     "semantic_hash": ""
   },
   "desktop/src/platform/windows/recycle_bin.rs": {
@@ -846,9 +846,9 @@
     "semantic_hash": ""
   },
   "desktop/src/platform/windows/shell_keys.rs": {
-    "mtime": 1797478567.8329358,
-    "seen": 1797478921.8619368,
-    "ast_hash": "56e0922a3af265c4d2e593c10a076c34",
+    "mtime": 1797514521.1347358,
+    "seen": 1797514634.7465036,
+    "ast_hash": "7e8ae3cf17ea6ec11fa2bdb23d0605ac",
     "semantic_hash": ""
   },
   "desktop/src/platform/windows/taskbar.rs": {
@@ -864,33 +864,33 @@
     "semantic_hash": ""
   },
   "desktop/src/presentation/island_painter.rs": {
-    "mtime": 1797479839.2834775,
-    "seen": 1797480133.9743862,
-    "ast_hash": "76996bd3f2ca7a608f7bf1a23a04becf",
+    "mtime": 1797484777.2474082,
+    "seen": 1797513159.6581633,
+    "ast_hash": "8437cd738865b29dcb4274ce93141b87",
     "semantic_hash": ""
   },
   "desktop/src/presentation/island_painter/tests.rs": {
-    "mtime": 1797479839.2722697,
-    "seen": 1797480133.9743862,
-    "ast_hash": "9728d4efc812448b87b53e165a20e767",
+    "mtime": 1797484998.641982,
+    "seen": 1797513159.6581633,
+    "ast_hash": "fe9f770f01b53b7da3a2c7452472500d",
     "semantic_hash": ""
   },
   "desktop/src/core/mic.rs": {
-    "mtime": 1797475620.317417,
-    "seen": 1797476132.030474,
-    "ast_hash": "9991378b8f41883529fe0ad3e455ee5e",
+    "mtime": 1797484818.1374686,
+    "seen": 1797513159.6581633,
+    "ast_hash": "f9b776bc6eabfbfca36858d99a6884d4",
     "semantic_hash": ""
   },
   "desktop/src/application/primary_bar.rs": {
-    "mtime": 1797480510.4906282,
-    "seen": 1797483602.1056552,
-    "ast_hash": "bccaabac89bbadee2b8cd8fe92890c38",
+    "mtime": 1797513672.515202,
+    "seen": 1797514634.7465036,
+    "ast_hash": "21616ac0b9d925a3cd2884ed83fb8e0d",
     "semantic_hash": ""
   },
   "desktop/src/platform/windows/mic.rs": {
-    "mtime": 1797476075.8111796,
-    "seen": 1797476132.030474,
-    "ast_hash": "c2a08ebccee69e14c86f7e748b6b0610",
+    "mtime": 1797484818.2978282,
+    "seen": 1797513159.6581633,
+    "ast_hash": "0f9d428ada3e11b0b910c795f02b2d4b",
     "semantic_hash": ""
   },
   "desktop/src/platform/windows/primary_bar.rs": {
@@ -924,15 +924,15 @@
     "semantic_hash": ""
   },
   "desktop/src/platform/windows/taskbar_pins.rs": {
-    "mtime": 1797480889.8710363,
-    "seen": 1797483602.1056552,
-    "ast_hash": "e63acbcf9cbbcbb54c1814c6feae3740",
+    "mtime": 1797513542.9472218,
+    "seen": 1797514634.7465036,
+    "ast_hash": "6f695485404602672f81198dc5c6a08c",
     "semantic_hash": ""
   },
   "desktop/src/platform/windows/thumbnail.rs": {
-    "mtime": 1797479557.4002562,
-    "seen": 1797479779.5604434,
-    "ast_hash": "2b743df2a0c59bdcdad958f258a2d805",
+    "mtime": 1797512568.0620818,
+    "seen": 1797513159.6581633,
+    "ast_hash": "dcfd4163e8fd2bbfadbbdc4a2340dfbb",
     "semantic_hash": ""
   },
   "desktop/src/presentation/control_center/update_view.rs": {
@@ -948,15 +948,15 @@
     "semantic_hash": ""
   },
   "desktop/src/application/multi_dock.rs": {
-    "mtime": 1797480503.8332124,
-    "seen": 1797483602.1056552,
-    "ast_hash": "1e74553a862854b0a306cfac801c27b0",
+    "mtime": 1797485113.3119555,
+    "seen": 1797513159.657159,
+    "ast_hash": "0da35772bbad9a0eb4678150f5a8057d",
     "semantic_hash": ""
   },
   "desktop/src/presentation/contrast.rs": {
-    "mtime": 1797481064.606125,
-    "seen": 1797483602.1056552,
-    "ast_hash": "901cd1d5c3cf3410cb09cc95a7918a2e",
+    "mtime": 1797514061.3083878,
+    "seen": 1797514634.7465036,
+    "ast_hash": "86412a1f82850a8b5347905e1b9bdc12",
     "semantic_hash": ""
   },
   "desktop/src/presentation/dock_painter/scrim.rs": {
@@ -966,9 +966,9 @@
     "semantic_hash": ""
   },
   "desktop/src/animation/launch.rs": {
-    "mtime": 1797481887.849117,
-    "seen": 1797483602.1056552,
-    "ast_hash": "0ef617a2a4ccdc34df7f60b7e63acde7",
+    "mtime": 1797513732.0195017,
+    "seen": 1797514634.7465036,
+    "ast_hash": "bcd8caed893937dece21fcc71421cd07",
     "semantic_hash": ""
   },
   "desktop/src/application/shell/config_apply.rs": {
@@ -984,9 +984,9 @@
     "semantic_hash": ""
   },
   "desktop/src/application/shell/dock.rs": {
-    "mtime": 1797482345.4705539,
-    "seen": 1797483602.1056552,
-    "ast_hash": "7ff99d86f88fd31f657aaf0e3e7bb63c",
+    "mtime": 1797514543.6635404,
+    "seen": 1797514634.7465036,
+    "ast_hash": "98029fb593227c479cd05d9ff607c019",
     "semantic_hash": ""
   },
   "desktop/src/application/shell/drag.rs": {
@@ -996,9 +996,9 @@
     "semantic_hash": ""
   },
   "desktop/src/application/shell/icons.rs": {
-    "mtime": 1797482345.5068333,
-    "seen": 1797483602.1056552,
-    "ast_hash": "5b235574ef95914b9024b25a8472b3ea",
+    "mtime": 1797485621.3475103,
+    "seen": 1797513159.657159,
+    "ast_hash": "6541e85fabf841aec0e872bf7d718478",
     "semantic_hash": ""
   },
   "desktop/src/application/shell/island.rs": {
@@ -1008,15 +1008,15 @@
     "semantic_hash": ""
   },
   "desktop/src/application/shell/menu.rs": {
-    "mtime": 1797482345.5098357,
-    "seen": 1797483602.1056552,
-    "ast_hash": "a13fcddc385bed8af8c2e1076bf3bb0c",
+    "mtime": 1797514543.6710627,
+    "seen": 1797514634.7465036,
+    "ast_hash": "f309a9fe799160225e0b4a355ad4b5eb",
     "semantic_hash": ""
   },
   "desktop/src/application/shell/mod.rs": {
-    "mtime": 1797482780.044711,
-    "seen": 1797483602.1056552,
-    "ast_hash": "6602ce0e700b75213571d742917ab513",
+    "mtime": 1797514543.6454575,
+    "seen": 1797514634.7465036,
+    "ast_hash": "4a11fa3acb7ebaf91c1ae2451fc60f23",
     "semantic_hash": ""
   },
   "desktop/src/application/shell/monitors.rs": {
@@ -1038,9 +1038,9 @@
     "semantic_hash": ""
   },
   "desktop/src/application/shell/system.rs": {
-    "mtime": 1797482345.5219944,
-    "seen": 1797483602.1056552,
-    "ast_hash": "7c0436093829abf9e96f56dda1fcd793",
+    "mtime": 1797514543.6439388,
+    "seen": 1797514634.7465036,
+    "ast_hash": "10c655ee721f3ec8beb3567a93333a76",
     "semantic_hash": ""
   },
   "desktop/src/application/shell/updater.rs": {
@@ -1062,9 +1062,9 @@
     "semantic_hash": ""
   },
   "desktop/src/config/schema/behavior.rs": {
-    "mtime": 1797482061.247732,
-    "seen": 1797483602.1056552,
-    "ast_hash": "ee1cf5954f585ff865de378cd5bde3de",
+    "mtime": 1797513944.6276672,
+    "seen": 1797514634.7465036,
+    "ast_hash": "d7b60b6a70247c22b5b784b5b9f3bd9d",
     "semantic_hash": ""
   },
   "desktop/src/config/schema/control_center.rs": {
@@ -1074,9 +1074,9 @@
     "semantic_hash": ""
   },
   "desktop/src/config/schema/full_config.json": {
-    "mtime": 1797481635.0350983,
-    "seen": 1797483602.1056552,
-    "ast_hash": "d7ada5dfbb7e591ce1e174ac7486cf6d",
+    "mtime": 1797485403.478115,
+    "seen": 1797513159.6581633,
+    "ast_hash": "af338a2edf1a166db95a02ce8f5852ef",
     "semantic_hash": ""
   },
   "desktop/src/config/schema/icons.rs": {
@@ -1092,15 +1092,15 @@
     "semantic_hash": ""
   },
   "desktop/src/config/schema/island.rs": {
-    "mtime": 1797482061.2487404,
-    "seen": 1797483602.1056552,
-    "ast_hash": "a7d81ba7ddca240cfe19458369cf9704",
+    "mtime": 1797484703.5265658,
+    "seen": 1797513159.6581633,
+    "ast_hash": "bc00f86e72f94de674255ce3260f61df",
     "semantic_hash": ""
   },
   "desktop/src/config/schema/layout.rs": {
-    "mtime": 1797482061.2406654,
-    "seen": 1797483602.1056552,
-    "ast_hash": "3cb900a6924b41bcb1566b721126174e",
+    "mtime": 1797513538.6723104,
+    "seen": 1797514634.7465036,
+    "ast_hash": "07a5ad9206072a8e672bd028e50159a5",
     "semantic_hash": ""
   },
   "desktop/src/config/schema/magnification.rs": {
@@ -1110,9 +1110,9 @@
     "semantic_hash": ""
   },
   "desktop/src/config/schema/mod.rs": {
-    "mtime": 1797482086.7356935,
-    "seen": 1797483602.1056552,
-    "ast_hash": "0cbc8a8e9767be45b9c3f871b4bbec52",
+    "mtime": 1797513538.6743097,
+    "seen": 1797514634.7465036,
+    "ast_hash": "6039f949afe79c8384aba8274cfbf6ff",
     "semantic_hash": ""
   },
   "desktop/src/config/schema/monitors.rs": {
@@ -1194,9 +1194,9 @@
     "semantic_hash": ""
   },
   "desktop/src/presentation/control_center/pages/layout.rs": {
-    "mtime": 1797482440.5793853,
-    "seen": 1797483602.1056552,
-    "ast_hash": "6bed6292cd58b2667fbc3f095c20294b",
+    "mtime": 1797514214.1773386,
+    "seen": 1797514634.7465036,
+    "ast_hash": "170a96e66fa01d6310a8304b6af077ed",
     "semantic_hash": ""
   },
   "desktop/src/presentation/control_center/pages/live.rs": {
@@ -1206,9 +1206,9 @@
     "semantic_hash": ""
   },
   "desktop/src/presentation/control_center/pages/media.rs": {
-    "mtime": 1797482477.864778,
-    "seen": 1797483602.1056552,
-    "ast_hash": "56a9dd862c7d1839bb959eb823e8016d",
+    "mtime": 1797484830.0835207,
+    "seen": 1797513159.6581633,
+    "ast_hash": "6962c0221a6b31e0014f773a4167d1ac",
     "semantic_hash": ""
   },
   "desktop/src/presentation/control_center/pages/mod.rs": {
@@ -1218,15 +1218,21 @@
     "semantic_hash": ""
   },
   "desktop/src/presentation/control_center/pages/system.rs": {
-    "mtime": 1797482477.8420541,
-    "seen": 1797483602.1056552,
-    "ast_hash": "fa46eab7df97e6b346a851db425c68d0",
+    "mtime": 1797484840.8387554,
+    "seen": 1797513159.6581633,
+    "ast_hash": "b31c7e58158afb89f38f32a128b3612d",
     "semantic_hash": ""
   },
   "desktop/src/presentation/control_center/pages/windows.rs": {
     "mtime": 1797482477.8198335,
     "seen": 1797483602.1056552,
     "ast_hash": "6f795e37ad67ff5a54f201a10ffa427b",
+    "semantic_hash": ""
+  },
+  "desktop/src/application/shell/motion.rs": {
+    "mtime": 1797513732.0189939,
+    "seen": 1797514634.7465036,
+    "ast_hash": "1bb7e4dc901f91768d88f05d856ecdbb",
     "semantic_hash": ""
   }
 }
