@@ -1,0 +1,143 @@
+// State shared between the Rust glue and every component. Rust maps it to/from `Config`.
+
+export struct SearchEntry {
+    title: string,
+    page: int,
+}
+
+// One pinned app on the "Itens da Dock" page; `icon` is empty (0×0) until the Dock has it.
+export struct PinnedItem {
+    name: string,
+    target: string,
+    icon: image,
+}
+
+// One installed app in "Adicionar à Dock"; `index` points into the full catalog (Rust side).
+export struct CatalogItem {
+    name: string,
+    icon: image,
+    pinned: bool,
+    index: int,
+}
+
+// One connected monitor on the "Monitores" page; `name` is Windows' description or "".
+export struct MonitorItem {
+    name: string,
+    width: int,
+    height: int,
+    scale: int, // percent
+    primary: bool,
+}
+
+// WinMcDock's own numbers, already formatted with units; `ready` is false until the first sample.
+export struct PerfNumbers {
+    ready: bool,
+    working-set: string,
+    private-bytes: string,
+    cpu: string,
+    threads: string,
+    handles: string,
+}
+
+export global Settings {
+    // navigation
+    in-out property <int> page;
+    in-out property <string> search-text;
+    in-out property <[SearchEntry]> search-results;
+    in property <string> version;
+    // geral
+    in-out property <bool> autostart;
+    in-out property <int> language; // 0 sistema, 1 pt-BR, 2 en
+    in-out property <bool> restore-autostart; // "Restaurar" also turns autostart off
+    // sobre: atualizações (ADR-019)
+    in-out property <bool> update-check-on-start;
+    in property <int> update-state; // 0 nada, 1 verificando, 2 em dia, 3 sem release, 4 disponível, 5 instalando, 6 falhou
+    in property <string> update-version; // versão oferecida; vazio se nenhuma
+    in property <int> update-error; // 0 rede, 1 limite, 2 pasta sem escrita, 3 release inválida, 4 rollback, 5 outro
+    // aparência
+    in-out property <int> theme; // 0 escuro, 1 claro, 2 sistema
+    in-out property <int> preset;
+    in-out property <int> background; // -1 personalizado (preservado), 0 tema, 1 grafite, 2 prata, 3 azul
+    in-out property <float> opacity; // percent
+    in-out property <int> radius-mode; // 0 cápsula, 1 fixo
+    in-out property <float> corner-radius;
+    // layout
+    in-out property <float> icon-size;
+    in-out property <float> icon-spacing;
+    in-out property <float> bottom-margin;
+    in-out property <float> bar-padding; // DIP acima e abaixo dos ícones
+    // ícones
+    in-out property <int> icon-style;
+    in-out property <bool> show-running;
+    // animações
+    in-out property <bool> magnification; // falso = movimento "Nenhum"
+    in-out property <int> magnify-style; // 0 lente, 1 crescer
+    in-out property <float> max-scale; // percent
+    in-out property <int> reduce-motion; // 0 sistema, 1 ligada, 2 desligada
+    in-out property <bool> bounce; // falso = "Nenhuma" ao abrir um app
+    in-out property <int> launch-style; // 0 pulo, 1 pulso, 2 tremor
+    // sistema
+    in-out property <bool> show-dock;
+    in-out property <bool> show-desktop-button;
+    in-out property <bool> primary-bar; // oculta a barra do Windows e reserva a faixa da Dock
+    in property <[int]> cap-levels; // 0 suportado, 1 degradado, 2 indisponível
+    in property <[int]> cap-reasons; // código do motivo; texto em system.slint (reason-texts)
+    // itens da Dock
+    in property <[PinnedItem]> pinned-items;
+    in property <[CatalogItem]> catalog-items; // só os que batem com a pesquisa
+    in property <int> catalog-total; // apps instalados conhecidos, antes do filtro
+    in-out property <string> catalog-query;
+    // itens do sistema na Dock
+    in-out property <bool> show-start;
+    in-out property <bool> show-search;
+    in-out property <bool> show-task-view;
+    in-out property <bool> show-trash;
+    in-out property <bool> show-settings-button;
+    // janelas
+    in-out property <bool> click-minimizes;
+    in-out property <bool> show-unpinned;
+    in-out property <bool> pinned-separator;
+    in-out property <int> indicator-style; // 0 ponto, 1 linha (desligado = show-running falso)
+    in-out property <bool> previews-enabled;
+    in-out property <float> preview-delay; // ms
+    in-out property <bool> wheel-cycle; // roda sobre um app alterna as janelas
+    // multimídia: Ilha
+    in-out property <bool> island-enabled;
+    in-out property <bool> island-show-media;
+    in-out property <bool> island-always-show;
+    in-out property <bool> island-show-notifications;
+    // prévia da Dock
+    in property <image> preview;
+    in property <bool> has-preview;
+    in-out property <length> preview-width;
+    in-out property <length> preview-height;
+    // monitores: 0 principal, i + 1 = monitor-items[i], -1 escolhido e desconectado
+    in property <[MonitorItem]> monitor-items;
+    in property <int> monitor-current;
+    callback monitor-picked(int);
+    // desempenho: amostrado a cada 1 s só enquanto a página está visível
+    in property <PerfNumbers> perf;
+    callback perf-shown();
+    // diálogo
+    in-out property <bool> confirm-open;
+    in-out property <bool> quit-confirm-open; // "Desligar a WinMcDock"
+
+    callback changed();
+    callback restore-defaults();
+    // 0 pasta de configurações, 1 pasta de logs, 2 repositório, 3 issues, 4 página da nova versão
+    callback open-target(int);
+    callback check-update();
+    callback install-update();
+    callback search-edited(string);
+    callback preview-resized();
+    // Moves the pin at the first index to the second; removes the pin at the index.
+    callback pin-move(int, int);
+    callback pin-remove(int);
+    // Pins the catalog app at the index; filters the catalog by name.
+    callback catalog-add(int);
+    callback catalog-search(string);
+    // Adds the apps pinned to the Windows taskbar (`ControlCenterHooks::on_import_taskbar_pins`).
+    callback import-taskbar();
+    // Closes the app: the AppBar is released and the Windows taskbar comes back.
+    callback quit-app();
+}

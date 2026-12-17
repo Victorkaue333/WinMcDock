@@ -1,0 +1,124 @@
+import { Tokens } from "../tokens.slint";
+import { Settings } from "../settings.slint";
+import { Slider, SettingsGroup, SettingsRow } from "../components.slint";
+import { PageHeader } from "common.slint";
+
+// Static sketch of the 0.1.0 dock placement: centred on the bottom edge of the screen.
+component PositionSketch inherits Rectangle {
+    accessible-role: image;
+    accessible-label: @tr("Dock centralizada na borda inferior da tela");
+    width: Tokens.row-h + Tokens.space-3;
+    height: Tokens.control-h + Tokens.space-1;
+    border-width: 1px;
+    border-color: Tokens.border-subtle;
+    border-radius: Tokens.space-1;
+    Rectangle {
+        width: parent.width * 45%;
+        height: Tokens.space-1;
+        x: (parent.width - self.width) / 2;
+        y: parent.height - self.height - Tokens.space-1;
+        border-radius: self.height / 2;
+        background: Tokens.text-secondary;
+    }
+}
+
+export component LayoutPage inherits VerticalLayout {
+    alignment: start;
+    spacing: Tokens.space-5;
+    PageHeader {
+        title: @tr("Layout");
+        subtitle: @tr("Tamanho, espaçamento e posição da Dock na tela.");
+    }
+
+    SettingsGroup {
+        title: @tr("Geometria");
+        SettingsRow {
+            first: true;
+            icon: "\u{E740}";
+            title: @tr("Tamanho dos ícones");
+            description: @tr("Tamanho de cada ícone em repouso.");
+            Slider {
+                label: @tr("Tamanho dos ícones");
+                minimum: 40;
+                maximum: 48;
+                value <=> Settings.icon-size;
+                value-text: "\{Math.round(self.value)} DIP";
+                edited => {
+                    Settings.changed();
+                }
+            }
+        }
+
+        SettingsRow {
+            icon: "\u{E8A9}";
+            title: @tr("Espaçamento");
+            description: @tr("Distância entre um ícone e o seguinte.");
+            Slider {
+                label: @tr("Espaçamento entre ícones");
+                minimum: 6;
+                maximum: 10;
+                value <=> Settings.icon-spacing;
+                value-text: "\{Math.round(self.value)} DIP";
+                edited => {
+                    Settings.changed();
+                }
+            }
+        }
+
+        // Range: `Layout::BAR_PADDING` in config/schema.rs.
+        SettingsRow {
+            icon: "\u{E7EA}";
+            title: @tr("Folga da barra");
+            description: @tr("Espaço acima e abaixo dos ícones. Menos deixa a Dock fina; mais, encorpada.");
+            Slider {
+                label: @tr("Folga da barra");
+                minimum: 4;
+                maximum: 16;
+                step: 1;
+                value <=> Settings.bar-padding;
+                value-text: "\{Math.round(self.value)} DIP";
+                edited => {
+                    Settings.changed();
+                }
+            }
+        }
+    }
+
+    SettingsGroup {
+        title: @tr("Posição");
+        SettingsRow {
+            first: true;
+            icon: "\u{E7F4}";
+            title: @tr("Borda");
+            description: Settings.primary-bar ? @tr("Fixa na borda inferior enquanto a Dock é a barra principal.") : @tr("Esquerda e direita: em breve. O monitor fica em Monitores.");
+            HorizontalLayout {
+                spacing: Tokens.space-3;
+                alignment: end;
+                Text {
+                    text: @tr("Inferior (centralizada)");
+                    color: Tokens.text-secondary;
+                    font-size: Tokens.text-body;
+                    vertical-alignment: center;
+                }
+
+                PositionSketch { }
+            }
+        }
+
+        SettingsRow {
+            icon: "\u{E74B}";
+            title: @tr("Margem inferior");
+            description: Settings.primary-bar ? @tr("Também define a faixa reservada da barra principal.") : @tr("Distância entre a Dock e a borda inferior da tela.");
+            Slider {
+                label: @tr("Margem inferior");
+                minimum: 8;
+                maximum: 12;
+                value <=> Settings.bottom-margin;
+                value-text: "\{Math.round(self.value)} DIP";
+                edited => {
+                    Settings.changed();
+                }
+            }
+        }
+    }
+}

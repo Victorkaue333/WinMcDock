@@ -1,0 +1,1340 @@
+// Control Center components (UI-SPEC §7.2). Built on TouchArea/FocusScope and `Tokens`;
+// the std-widgets Switch/Slider follow the Fluent palette and would ignore our accent.
+import { Tokens } from "tokens.slint";
+import { Settings } from "settings.slint";
+
+export component FocusRing inherits Rectangle {
+    in property <bool> active;
+    in property <length> radius: 8px;
+    in property <length> target-w;
+    in property <length> target-h;
+    x: -3px;
+    y: -3px;
+    width: target-w + 6px;
+    height: target-h + 6px;
+    border-radius: radius + 3px;
+    border-width: active ? 2px : 0px;
+    border-color: Tokens.focus-ring;
+}
+
+export component Button inherits Rectangle {
+    in property <string> text;
+    in property <bool> primary;
+    in property <bool> enabled: true;
+    in property <bool> in-modal;
+    // Screen-reader name when the visible text is abbreviated ("Restaurar…").
+    in property <string> a11y-label: root.text;
+    callback clicked();
+    private property <bool> live: enabled && (!Tokens.modal-open || in-modal);
+    forward-focus: fs;
+    preferred-width: max(72px, label.preferred-width + 2 * Tokens.space-4);
+    height: Tokens.control-h;
+    border-radius: Tokens.radius-control;
+    border-width: primary ? 0px : 1px;
+    border-color: Tokens.border-subtle;
+    background: !live ? Tokens.surface : primary ? (ta.pressed ? Tokens.accent-pressed : ta.has-hover ? Tokens.accent-hover : Tokens.accent) : (ta.pressed ? Tokens.surface-pressed : ta.has-hover ? Tokens.surface-hover : Tokens.surface-elevated);
+    animate background { duration: Tokens.motion-fast; }
+    fs := FocusScope {
+        enabled: root.live;
+        accessible-role: button;
+        accessible-label: root.a11y-label;
+        accessible-enabled: root.live;
+        accessible-action-default => {
+            root.clicked();
+        }
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+
+    label := Text {
+        text: root.text;
+        color: !root.live ? Tokens.text-disabled : root.primary ? Tokens.text-on-accent : Tokens.text-primary;
+        font-size: Tokens.text-body;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    ta := TouchArea {
+        enabled: root.live;
+        clicked => {
+            fs.focus();
+            root.clicked();
+        }
+    }
+
+    FocusRing {
+        target-w: parent.width;
+        target-h: parent.height;
+        active: fs.has-focus && root.live;
+    }
+}
+
+// Square glyph button (Segoe Fluent Icons). `label` is the accessible name: say what it does.
+export component IconButton inherits Rectangle {
+    in property <string> glyph;
+    in property <string> label;
+    in property <bool> enabled: true;
+    callback clicked();
+    private property <bool> live: root.enabled && !Tokens.modal-open;
+    width: 24px;
+    height: 24px;
+    border-radius: Tokens.radius-control;
+    background: !root.live ? transparent : ta.pressed ? Tokens.surface-pressed : ta.has-hover ? Tokens.surface-hover : transparent;
+    fs := FocusScope {
+        enabled: root.live;
+        accessible-role: button;
+        accessible-label: root.label;
+        accessible-enabled: root.live;
+        accessible-action-default => {
+            root.clicked();
+        }
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+
+    Text {
+        text: root.glyph;
+        font-family: Tokens.icon-font;
+        color: root.live ? Tokens.text-secondary : Tokens.text-disabled;
+        font-size: Tokens.icon-nav - 2px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+
+    ta := TouchArea {
+        enabled: root.live;
+        clicked => {
+            root.clicked();
+        }
+    }
+
+    FocusRing {
+        target-w: parent.width;
+        target-h: parent.height;
+        active: fs.has-focus && root.live;
+    }
+}
+
+export component Toggle inherits Rectangle {
+    in-out property <bool> checked;
+    in property <string> label;
+    in property <bool> enabled: true;
+    callback toggled(bool);
+    private property <bool> live: enabled && !Tokens.modal-open;
+    function flip() {
+        root.checked = !root.checked;
+        root.toggled(root.checked);
+    }
+    width: 40px;
+    height: 22px;
+    border-radius: 11px;
+    border-width: checked ? 0px : 1px;
+    border-color: ta.has-hover && live ? Tokens.text-secondary : Tokens.border-strong;
+    background: !live ? Tokens.surface-elevated : checked ? (ta.pressed ? Tokens.accent-pressed : ta.has-hover ? Tokens.accent-hover : Tokens.accent) : (ta.pressed ? Tokens.surface-pressed : Tokens.track-off);
+    animate background { duration: Tokens.motion-fast; }
+    fs := FocusScope {
+        enabled: root.live;
+        accessible-role: switch;
+        accessible-label: root.label;
+        accessible-checkable: true;
+        accessible-checked: root.checked;
+        accessible-enabled: root.live;
+        accessible-action-default => {
+            root.flip();
+        }
+        key-pressed(e) => {
+            if (e.text == " ") {
+                root.flip();
+                return accept;
+            }
+            reject
+        }
+    }
+
+    Rectangle {
+        width: 14px;
+        height: 14px;
+        border-radius: 7px;
+        y: (parent.height - self.height) / 2;
+        x: root.checked ? parent.width - self.width - 4px : 4px;
+        background: !root.live ? Tokens.text-disabled : root.checked ? Tokens.text-on-accent : Tokens.text-secondary;
+        animate x { duration: Tokens.motion-fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+    }
+
+    ta := TouchArea {
+        enabled: root.live;
+        clicked => {
+            fs.focus();
+            root.flip();
+        }
+    }
+
+    FocusRing {
+        target-w: parent.width;
+        target-h: parent.height;
+        active: fs.has-focus;
+        radius: 11px;
+    }
+}
+
+export component Slider inherits Rectangle {
+    in-out property <float> value;
+    in property <float> minimum: 0;
+    in property <float> maximum: 100;
+    in property <float> step: 1;
+    in property <string> label;
+    in property <string> value-text;
+    in property <bool> enabled: true;
+    private property <bool> live: enabled && !Tokens.modal-open;
+    callback edited();
+    private property <float> frac: maximum > minimum ? (value - minimum) / (maximum - minimum) : 0;
+    public function nudge(amount: float) {
+        root.value = Math.clamp(root.value + amount * root.step, root.minimum, root.maximum);
+        root.edited();
+    }
+    function set-from-x(x: length) {
+        root.value = Math.clamp(root.minimum + Math.round(Math.clamp((x - 8px) / (area.width - 16px), 0, 1) * (root.maximum - root.minimum) / root.step) * root.step, root.minimum, root.maximum);
+        root.edited();
+    }
+    width: 224px;
+    height: 24px;
+    HorizontalLayout {
+        spacing: Tokens.space-3;
+        area := Rectangle {
+            fs := FocusScope {
+                enabled: root.live;
+                accessible-role: slider;
+                accessible-label: root.label;
+                accessible-value: root.value-text;
+                accessible-value-minimum: root.minimum;
+                accessible-value-maximum: root.maximum;
+                accessible-value-step: root.step;
+                accessible-action-increment => {
+                    root.nudge(1);
+                }
+                accessible-action-decrement => {
+                    root.nudge(-1);
+                }
+                key-pressed(e) => {
+                    if (e.text == Key.RightArrow || e.text == Key.UpArrow) {
+                        root.nudge(1);
+                    } else if (e.text == Key.LeftArrow || e.text == Key.DownArrow) {
+                        root.nudge(-1);
+                    } else if (e.text == Key.PageUp) {
+                        root.nudge(10);
+                    } else if (e.text == Key.PageDown) {
+                        root.nudge(-10);
+                    } else if (e.text == Key.Home) {
+                        root.nudge(-1000000);
+                    } else if (e.text == Key.End) {
+                        root.nudge(1000000);
+                    } else {
+                        return reject;
+                    }
+                    accept
+                }
+            }
+
+            Rectangle {
+                x: 8px;
+                width: parent.width - 16px;
+                height: 4px;
+                y: (parent.height - self.height) / 2;
+                border-radius: 2px;
+                background: Tokens.track-off;
+                border-width: 1px;
+                border-color: Tokens.border-strong;
+                Rectangle {
+                    x: 0px;
+                    width: parent.width * root.frac;
+                    height: parent.height;
+                    border-radius: 2px;
+                    background: !root.live ? Tokens.text-disabled : ta.pressed ? Tokens.accent-pressed : ta.has-hover ? Tokens.accent-hover : Tokens.accent;
+                }
+            }
+
+            Rectangle {
+                width: 16px;
+                height: 16px;
+                border-radius: 8px;
+                y: (parent.height - self.height) / 2;
+                x: root.frac * (parent.width - 16px);
+                background: !root.live ? Tokens.text-disabled : ta.pressed ? Tokens.accent-pressed : ta.has-hover ? Tokens.accent-hover : Tokens.accent;
+                // Ring in the group surface colour so the thumb reads as cut out of its row.
+                border-width: 2px;
+                border-color: Tokens.surface;
+            }
+
+            ta := TouchArea {
+                enabled: root.live;
+                pointer-event(e) => {
+                    if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                        fs.focus();
+                        root.set-from-x(self.mouse-x);
+                    }
+                }
+                moved => {
+                    if (self.pressed) {
+                        root.set-from-x(self.mouse-x);
+                    }
+                }
+            }
+
+            FocusRing {
+                target-w: parent.width;
+                target-h: parent.height;
+                active: fs.has-focus;
+                radius: 4px;
+            }
+        }
+
+        Text {
+            text: root.value-text;
+            width: 56px;
+            color: Tokens.text-secondary;
+            font-size: Tokens.text-small;
+            vertical-alignment: center;
+            horizontal-alignment: right;
+        }
+    }
+}
+
+export component Select inherits Rectangle {
+    in property <[string]> options;
+    in-out property <int> current;
+    in property <string> label;
+    callback selected(int);
+    private property <int> hl;
+    function choose(i: int) {
+        root.current = i;
+        root.selected(i);
+    }
+    function open() {
+        root.hl = root.current;
+        popup.show();
+    }
+    width: 180px;
+    height: Tokens.control-h;
+    border-radius: Tokens.radius-control;
+    border-width: 1px;
+    border-color: Tokens.border-strong;
+    background: ta.pressed ? Tokens.surface-pressed : ta.has-hover ? Tokens.surface-hover : Tokens.surface-elevated;
+    animate background { duration: Tokens.motion-fast; }
+    fs := FocusScope {
+        enabled: !Tokens.modal-open;
+        accessible-role: combobox;
+        accessible-label: root.label;
+        accessible-enabled: !Tokens.modal-open;
+        accessible-value: root.options[root.current];
+        accessible-action-default => {
+            root.open();
+        }
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == " ") {
+                root.open();
+            } else if (e.text == Key.DownArrow && root.current < root.options.length - 1) {
+                root.choose(root.current + 1);
+            } else if (e.text == Key.UpArrow && root.current > 0) {
+                root.choose(root.current - 1);
+            } else {
+                return reject;
+            }
+            accept
+        }
+    }
+
+    Text {
+        x: Tokens.space-3;
+        width: parent.width - 2 * Tokens.space-3 - 20px;
+        text: root.options[root.current];
+        color: Tokens.text-primary;
+        font-size: Tokens.text-body;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    // Chevron drawn as a path: a font glyph may be missing and show as tofu.
+    Path {
+        x: parent.width - 22px;
+        y: (parent.height - 6px) / 2;
+        width: 10px;
+        height: 6px;
+        commands: "M 0 0 L 5 5 L 10 0";
+        stroke: Tokens.text-secondary;
+        stroke-width: 1.5px;
+    }
+
+    ta := TouchArea {
+        enabled: !Tokens.modal-open;
+        clicked => {
+            fs.focus();
+            root.open();
+        }
+    }
+
+    FocusRing {
+        target-w: parent.width;
+        target-h: parent.height;
+        active: fs.has-focus;
+    }
+
+    popup := PopupWindow {
+        x: 0px;
+        y: root.height + 4px;
+        width: root.width;
+        height: root.options.length * 32px + 8px;
+        Rectangle {
+            background: Tokens.surface-elevated;
+            border-radius: Tokens.radius-control;
+            border-width: 1px;
+            border-color: Tokens.border-subtle;
+            drop-shadow-offset-y: 4px;
+            drop-shadow-blur: 16px;
+            drop-shadow-color: Tokens.shadow;
+            FocusScope {
+                init => {
+                    root.hl = root.current;
+                    self.focus();
+                }
+                key-pressed(e) => {
+                    if (e.text == Key.Escape) {
+                        popup.close();
+                        fs.focus();
+                    } else if (e.text == Key.DownArrow && root.hl < root.options.length - 1) {
+                        root.hl += 1;
+                    } else if (e.text == Key.UpArrow && root.hl > 0) {
+                        root.hl -= 1;
+                    } else if (e.text == Key.Return || e.text == " ") {
+                        root.choose(root.hl);
+                        popup.close();
+                        fs.focus();
+                    } else {
+                        return reject;
+                    }
+                    accept
+                }
+            }
+
+            VerticalLayout {
+                padding: 4px;
+                for option[i] in root.options: Rectangle {
+                    height: 32px;
+                    border-radius: 6px;
+                    background: item-ta.has-hover || root.hl == i ? Tokens.surface-hover : transparent;
+                    accessible-role: list-item;
+                    accessible-label: option;
+                    accessible-checkable: true;
+                    accessible-checked: root.current == i;
+                    accessible-action-default => {
+                        root.choose(i);
+                        popup.close();
+                    }
+                    Text {
+                        x: Tokens.space-3;
+                        width: parent.width - 2 * Tokens.space-3;
+                        text: option;
+                        color: root.current == i ? Tokens.accent : Tokens.text-primary;
+                        font-size: Tokens.text-body;
+                        font-weight: root.current == i ? 600 : 400;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+
+                    item-ta := TouchArea {
+                        clicked => {
+                            root.choose(i);
+                            popup.close();
+                            fs.focus();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component SearchField inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder;
+    callback edited(string);
+    height: Tokens.control-h;
+    border-radius: Tokens.radius-control;
+    border-width: 1px;
+    border-color: input.has-focus ? Tokens.focus-ring : Tokens.border-strong;
+    background: Tokens.surface-elevated;
+    forward-focus: input;
+    HorizontalLayout {
+        padding-left: Tokens.space-2 + 2px;
+        padding-right: Tokens.space-1;
+        spacing: Tokens.space-2;
+        Text {
+            width: Tokens.icon-nav;
+            text: "\u{E721}";
+            font-family: Tokens.icon-font;
+            font-size: Tokens.text-body;
+            color: Tokens.text-secondary;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+
+        Rectangle {
+            input := TextInput {
+                enabled: !Tokens.modal-open;
+                text <=> root.text;
+                color: Tokens.text-primary;
+                font-size: Tokens.text-body;
+                single-line: true;
+                vertical-alignment: center;
+                accessible-role: text-input;
+                accessible-label: root.placeholder;
+                accessible-placeholder-text: root.placeholder;
+                edited => {
+                    root.edited(self.text);
+                }
+            }
+
+            if root.text == "": Text {
+                accessible-role: none;
+                text: root.placeholder;
+                color: Tokens.text-secondary;
+                font-size: Tokens.text-body;
+                vertical-alignment: center;
+                overflow: elide;
+                width: parent.width;
+            }
+        }
+
+        if root.text != "": IconButton {
+            glyph: "\u{E711}";
+            label: @tr("Limpar pesquisa");
+            clicked => {
+                root.text = "";
+                root.edited("");
+            }
+        }
+    }
+}
+
+// Navigation entry: a selectable list item (not plain text), activated by click, Enter or Space.
+export component SidebarItem inherits Rectangle {
+    in property <string> text;
+    in property <bool> active;
+    // Segoe Fluent Icons glyph; "" = no icon.
+    in property <string> icon;
+    // Small trailing tag, e.g. "Em breve" for planned pages.
+    in property <string> tag;
+    callback activated();
+    height: Tokens.sidebar-item-h;
+    border-radius: Tokens.radius-control;
+    background: active ? Tokens.surface-elevated : ta.pressed ? Tokens.surface-pressed : ta.has-hover ? Tokens.surface-hover : transparent;
+    animate background { duration: Tokens.motion-fast; }
+    fs := FocusScope {
+        enabled: !Tokens.modal-open;
+        accessible-role: list-item;
+        accessible-label: root.tag == "" ? root.text : "\{root.text} (\{root.tag})";
+        accessible-item-selectable: true;
+        accessible-item-selected: root.active;
+        accessible-action-default => {
+            root.activated();
+        }
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                root.activated();
+                return accept;
+            }
+            reject
+        }
+    }
+
+    if root.active: Rectangle {
+        x: 0px;
+        y: (parent.height - self.height) / 2;
+        width: 3px;
+        height: 16px;
+        border-radius: 2px;
+        background: Tokens.accent;
+    }
+
+    HorizontalLayout {
+        padding-left: Tokens.space-3;
+        padding-right: Tokens.space-2;
+        spacing: Tokens.space-2 + 2px;
+        if root.icon != "": Text {
+            width: Tokens.icon-nav;
+            text: root.icon;
+            font-family: Tokens.icon-font;
+            font-size: Tokens.icon-nav;
+            color: root.active ? Tokens.text-primary : Tokens.text-secondary;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: root.text;
+            color: Tokens.text-primary;
+            font-size: Tokens.text-body;
+            font-weight: root.active ? 600 : 400;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: none;
+        }
+
+        if root.tag != "": Text {
+            text: root.tag;
+            color: Tokens.text-secondary;
+            font-size: Tokens.text-tag;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+
+    ta := TouchArea {
+        enabled: !Tokens.modal-open;
+        clicked => {
+            fs.focus();
+            root.activated();
+        }
+    }
+
+    FocusRing {
+        target-w: parent.width;
+        target-h: parent.height;
+        active: fs.has-focus;
+    }
+}
+
+export component SettingsGroup inherits VerticalLayout {
+    in property <string> title;
+    spacing: Tokens.space-2;
+    if root.title != "": Text {
+        text: root.title;
+        color: Tokens.text-secondary;
+        font-size: Tokens.text-small;
+        font-weight: 600;
+    }
+
+    Rectangle {
+        background: Tokens.surface;
+        border-radius: Tokens.radius-group;
+        VerticalLayout {
+            @children
+        }
+    }
+}
+
+export component SettingsRow inherits Rectangle {
+    in property <string> title;
+    in property <string> description;
+    in property <bool> first;
+    in property <bool> disabled;
+    // Segoe Fluent Icons glyph, e.g. "\u{E713}"; "" = no icon slot.
+    in property <string> icon;
+    // Grows when the description wraps to more lines.
+    height: max(description == "" ? Tokens.row-h : Tokens.row-h-tall, info.preferred-height + 2 * Tokens.space-2, controls.preferred-height + 2 * Tokens.space-2);
+    if !root.first: Rectangle {
+        y: 0px;
+        height: 1px;
+        x: root.icon == "" ? Tokens.space-4 : Tokens.space-4 + Tokens.icon-slot + Tokens.space-3;
+        width: parent.width - self.x - Tokens.space-4;
+        background: Tokens.border-subtle;
+    }
+
+    HorizontalLayout {
+        padding-left: Tokens.space-4;
+        padding-right: Tokens.space-4;
+        spacing: Tokens.space-3;
+        if root.icon != "": Text {
+            width: Tokens.icon-slot;
+            text: root.icon;
+            font-family: Tokens.icon-font;
+            font-size: Tokens.icon-nav;
+            color: root.disabled ? Tokens.text-disabled : Tokens.text-secondary;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+        info := VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Text {
+                text: root.title;
+                color: root.disabled ? Tokens.text-disabled : Tokens.text-primary;
+                font-size: Tokens.text-body;
+                overflow: elide;
+            }
+
+            if root.description != "": Text {
+                text: root.description;
+                color: Tokens.text-secondary;
+                font-size: Tokens.text-small;
+                wrap: word-wrap;
+            }
+        }
+
+        controls := VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+            @children
+        }
+    }
+}
+
+// Short exclusive choices. One tab stop; ←/→ move the selection (radio-group pattern).
+export component SegmentedControl inherits Rectangle {
+    in property <[string]> options;
+    in-out property <int> selected;
+    in property <string> label;
+    in property <bool> enabled: true;
+    callback selected-changed(int);
+    private property <bool> live: enabled && !Tokens.modal-open;
+    function choose(i: int) {
+        if (i >= 0 && i < root.options.length && i != root.selected) {
+            root.selected = i;
+            root.selected-changed(i);
+        }
+    }
+    forward-focus: fs;
+    height: Tokens.control-h;
+    border-radius: Tokens.radius-control;
+    background: Tokens.segment-track;
+    border-width: 1px;
+    border-color: Tokens.border-subtle;
+    fs := FocusScope {
+        enabled: root.live;
+        accessible-role: radio-group;
+        accessible-label: root.label;
+        accessible-value: root.options[root.selected];
+        accessible-enabled: root.live;
+        key-pressed(e) => {
+            if (e.text == Key.RightArrow || e.text == Key.DownArrow) {
+                root.choose(root.selected + 1);
+            } else if (e.text == Key.LeftArrow || e.text == Key.UpArrow) {
+                root.choose(root.selected - 1);
+            } else if (e.text == Key.Home) {
+                root.choose(0);
+            } else if (e.text == Key.End) {
+                root.choose(root.options.length - 1);
+            } else {
+                return reject;
+            }
+            accept
+        }
+        HorizontalLayout {
+            padding: 2px;
+            spacing: 2px;
+            for option[i] in root.options: Rectangle {
+                horizontal-stretch: 1;
+                min-width: seg-text.preferred-width + 2 * Tokens.space-3;
+                border-radius: Tokens.radius-control - 2px;
+                background: root.selected == i ? Tokens.segment-thumb : seg-ta.pressed && root.live ? Tokens.surface-pressed : seg-ta.has-hover && root.live ? Tokens.surface-hover : transparent;
+                border-width: root.selected == i ? 1px : 0px;
+                border-color: Tokens.border-subtle;
+                animate background { duration: Tokens.motion-fast; }
+                accessible-role: radio-button;
+                accessible-label: option;
+                accessible-checkable: true;
+                accessible-checked: root.selected == i;
+                accessible-enabled: root.live;
+                accessible-action-default => {
+                    root.choose(i);
+                }
+                seg-text := Text {
+                    text: option;
+                    color: !root.live ? Tokens.text-disabled : root.selected == i ? Tokens.text-primary : Tokens.text-secondary;
+                    font-size: Tokens.text-body;
+                    font-weight: root.selected == i ? 600 : 400;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    accessible-role: none;
+                }
+
+                seg-ta := TouchArea {
+                    enabled: root.live;
+                    clicked => {
+                        fs.focus();
+                        root.choose(i);
+                    }
+                }
+            }
+        }
+    }
+
+    FocusRing {
+        target-w: parent.width;
+        target-h: parent.height;
+        active: fs.has-focus && root.live;
+    }
+}
+
+export component Checkbox inherits Rectangle {
+    in-out property <bool> checked;
+    in property <string> text;
+    in property <bool> enabled: true;
+    callback toggled(bool);
+    private property <bool> live: enabled && !Tokens.modal-open;
+    function flip() {
+        root.checked = !root.checked;
+        root.toggled(root.checked);
+    }
+    forward-focus: fs;
+    min-height: 24px;
+    preferred-width: 16px + Tokens.space-2 + lbl.preferred-width;
+    fs := FocusScope {
+        enabled: root.live;
+        accessible-role: checkbox;
+        accessible-label: root.text;
+        accessible-checkable: true;
+        accessible-checked: root.checked;
+        accessible-enabled: root.live;
+        accessible-action-default => {
+            root.flip();
+        }
+        key-pressed(e) => {
+            if (e.text == " ") {
+                root.flip();
+                return accept;
+            }
+            reject
+        }
+    }
+
+    box := Rectangle {
+        x: 0px;
+        y: (parent.height - self.height) / 2;
+        width: 16px;
+        height: 16px;
+        border-radius: 4px;
+        border-width: root.checked && root.live ? 0px : 1px;
+        border-color: root.live ? Tokens.border-strong : Tokens.text-disabled;
+        background: !root.live ? (root.checked ? Tokens.text-disabled : transparent) : root.checked ? (ta.pressed ? Tokens.accent-pressed : ta.has-hover ? Tokens.accent-hover : Tokens.accent) : (ta.pressed ? Tokens.surface-pressed : ta.has-hover ? Tokens.surface-hover : transparent);
+        animate background { duration: Tokens.motion-fast; }
+        if root.checked: Path {
+            x: 3px;
+            y: 4px;
+            width: 10px;
+            height: 8px;
+            viewbox-width: 10;
+            viewbox-height: 8;
+            commands: "M 1 4 L 4 7 L 9 1";
+            stroke: Tokens.text-on-accent;
+            stroke-width: 1.75px;
+        }
+    }
+
+    lbl := Text {
+        x: 16px + Tokens.space-2;
+        width: parent.width - self.x;
+        text: root.text;
+        color: root.live ? Tokens.text-primary : Tokens.text-disabled;
+        font-size: Tokens.text-body;
+        vertical-alignment: center;
+        overflow: elide;
+        accessible-role: none;
+    }
+
+    ta := TouchArea {
+        enabled: root.live;
+        clicked => {
+            fs.focus();
+            root.flip();
+        }
+    }
+
+    FocusRing {
+        target-w: box.width;
+        target-h: box.height;
+        x: box.x - 3px;
+        y: box.y - 3px;
+        radius: 4px;
+        active: fs.has-focus && root.live;
+    }
+}
+
+// Inline note that explains an effect before the action. kind: 0 info (neutral), 1 warning (amber).
+export component InfoBanner inherits Rectangle {
+    in property <string> text;
+    in property <int> kind;
+    border-radius: Tokens.radius-control;
+    background: root.kind == 1 ? Tokens.warning-bg : Tokens.surface;
+    border-width: 1px;
+    border-color: root.kind == 1 ? Tokens.warning-border : Tokens.border-subtle;
+    // Height follows the wrapped text: the body has an explicit width, so its preferred height is per line count.
+    height: max(Tokens.control-h + Tokens.space-2, body.preferred-height + 2 * (Tokens.space-2 + 1px));
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+    Text {
+        x: Tokens.space-3;
+        y: Tokens.space-2 + 1px;
+        width: Tokens.icon-slot;
+        height: Tokens.text-small * 1.5;
+        text: root.kind == 1 ? "\u{E7BA}" : "\u{E946}";
+        font-family: Tokens.icon-font;
+        font-size: Tokens.icon-nav;
+        color: root.kind == 1 ? Tokens.warning-icon : Tokens.text-secondary;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+
+    body := Text {
+        x: Tokens.space-3 + Tokens.icon-slot + Tokens.space-2;
+        y: (parent.height - self.height) / 2;
+        width: parent.width - self.x - Tokens.space-3;
+        height: self.preferred-height;
+        text: root.text;
+        color: root.kind == 1 ? Tokens.text-primary : Tokens.text-secondary;
+        font-size: Tokens.text-small;
+        wrap: word-wrap;
+        accessible-role: none;
+    }
+}
+
+// Selectable card for a short visual choice (radio-button role). Selected = accent border;
+// focus has its own outline so it stays visible on a selected card. Content goes in as children.
+export component OptionCard inherits Rectangle {
+    in property <string> label;
+    in property <string> description;
+    in property <bool> selected;
+    in property <bool> enabled: true;
+    callback chosen();
+    // Arrow keys: -1 previous, +1 next; the page moves focus and selection.
+    callback step(int);
+    private property <bool> live: enabled && !Tokens.modal-open;
+    public function grab-focus() {
+        fs.focus();
+    }
+    forward-focus: fs;
+    border-radius: Tokens.radius-control;
+    border-width: root.selected ? 2px : 1px;
+    border-color: root.selected ? Tokens.accent : Tokens.border-subtle;
+    background: !root.live ? Tokens.surface : ta.pressed ? Tokens.surface-pressed : ta.has-hover ? Tokens.surface-hover : Tokens.surface;
+    animate background, border-color { duration: Tokens.motion-fast; }
+    fs := FocusScope {
+        enabled: root.live;
+        accessible-role: radio-button;
+        accessible-label: root.label;
+        accessible-description: root.description;
+        accessible-checkable: true;
+        accessible-checked: root.selected;
+        accessible-enabled: root.live;
+        accessible-action-default => {
+            root.chosen();
+        }
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                root.chosen();
+                return accept;
+            }
+            if (e.text == Key.RightArrow || e.text == Key.DownArrow) {
+                root.step(1);
+                return accept;
+            }
+            if (e.text == Key.LeftArrow || e.text == Key.UpArrow) {
+                root.step(-1);
+                return accept;
+            }
+            reject
+        }
+    }
+
+    @children
+
+    ta := TouchArea {
+        enabled: root.live;
+        clicked => {
+            fs.focus();
+            root.chosen();
+        }
+    }
+
+    Rectangle {
+        x: -Tokens.focus-offset;
+        y: -Tokens.focus-offset;
+        width: parent.width + 2 * Tokens.focus-offset;
+        height: parent.height + 2 * Tokens.focus-offset;
+        border-radius: Tokens.radius-control + Tokens.focus-offset;
+        border-width: fs.has-focus && root.live ? 2px : 0px;
+        border-color: Tokens.focus-ring;
+    }
+}
+
+// Neutral status pill ("Planejado", "Indisponível"); never accent, because nothing it marks is active.
+export component StatusTag inherits Rectangle {
+    in property <string> text;
+    height: Tokens.tag-h;
+    width: label.preferred-width + 2 * Tokens.space-2;
+    border-radius: self.height / 2;
+    background: Tokens.surface-elevated;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+    label := Text {
+        text: root.text;
+        color: Tokens.text-secondary;
+        font-size: Tokens.text-small;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+}
+
+export component ColorPicker inherits Rectangle {
+    in-out property <int> current;
+    // Accessible name of the swatch group.
+    in property <string> label: @tr("Cor do fundo");
+    callback picked(int);
+    accessible-role: radio-group;
+    accessible-label: root.label;
+    accessible-value: root.names[root.current];
+    private property <[string]> names: [@tr("Padrão do tema"), @tr("Grafite"), @tr("Prata"), @tr("Azul")];
+    private property <[color]> colors: [Tokens.dock-default, Tokens.dock-graphite, Tokens.dock-silver, Tokens.dock-blue];
+    height: 28px;
+    width: 4 * 28px + 3 * Tokens.space-2;
+    HorizontalLayout {
+        spacing: Tokens.space-2;
+        for c[i] in root.colors: Rectangle {
+            width: 28px;
+            height: 28px;
+            border-radius: 14px;
+            background: c;
+            border-width: 1px;
+            border-color: Tokens.border-strong;
+            fs := FocusScope {
+                enabled: !Tokens.modal-open;
+                accessible-role: radio-button;
+                accessible-label: root.names[i];
+                accessible-checkable: true;
+                accessible-checked: root.current == i;
+                accessible-action-default => {
+                    root.current = i;
+                    root.picked(i);
+                }
+                key-pressed(e) => {
+                    if (e.text == " " || e.text == Key.Return) {
+                        root.current = i;
+                        root.picked(i);
+                        return accept;
+                    }
+                    reject
+                }
+            }
+
+            Rectangle {
+                x: -4px;
+                y: -4px;
+                width: parent.width + 8px;
+                height: parent.height + 8px;
+                border-radius: 18px;
+                border-width: root.current == i ? 2px : 0px;
+                border-color: Tokens.accent;
+            }
+
+            ta := TouchArea {
+                enabled: !Tokens.modal-open;
+                clicked => {
+                    fs.focus();
+                    root.current = i;
+                    root.picked(i);
+                }
+            }
+
+            FocusRing {
+                target-w: parent.width;
+                target-h: parent.height;
+                active: fs.has-focus;
+                radius: 14px;
+            }
+        }
+    }
+}
+
+// Mini window swatch for a theme card: page surface plus a small dock bar.
+component ThemeSwatch inherits Rectangle {
+    in property <color> page;
+    in property <color> dock;
+    background: page;
+    Rectangle {
+        width: parent.width * 0.6;
+        height: parent.height * 0.22;
+        x: (parent.width - self.width) / 2;
+        y: parent.height - self.height - parent.height * 0.14;
+        border-radius: self.height / 2;
+        background: dock;
+    }
+}
+
+// Escuro / Claro / Sistema as three cards (radio group). ←/→ move the choice; same API as before.
+export component ThemeSelector inherits Rectangle {
+    in-out property <int> current;
+    callback selected(int);
+    private property <[string]> names: [@tr("Escuro"), @tr("Claro"), @tr("Sistema")];
+    function choose(i: int) {
+        if (i >= 0 && i <= 2) {
+            if (i != root.current) {
+                root.current = i;
+                root.selected(i);
+            }
+            if (i == 0) {
+                c0.grab-focus();
+            } else if (i == 1) {
+                c1.grab-focus();
+            } else {
+                c2.grab-focus();
+            }
+        }
+    }
+    accessible-role: radio-group;
+    accessible-label: @tr("Tema");
+    HorizontalLayout {
+        spacing: Tokens.space-2;
+        padding-top: Tokens.space-1;
+        padding-bottom: Tokens.space-1;
+        c0 := OptionCard {
+            width: Tokens.theme-card-w;
+            label: root.names[0];
+            selected: root.current == 0;
+            chosen => { root.choose(0); }
+            step(d) => { root.choose(0 + d); }
+            VerticalLayout {
+                padding: Tokens.space-1 + 2px;
+                spacing: Tokens.space-1;
+                ThemeSwatch {
+                    height: Tokens.theme-swatch-h;
+                    border-radius: Tokens.radius-control - 3px;
+                    page: Tokens.swatch-dark-bg;
+                    dock: Tokens.swatch-dark-surface;
+                }
+                Text {
+                    text: root.names[0];
+                    color: Tokens.text-primary;
+                    font-size: Tokens.text-small;
+                    font-weight: root.current == 0 ? 600 : 400;
+                    horizontal-alignment: center;
+                    accessible-role: none;
+                }
+            }
+        }
+
+        c1 := OptionCard {
+            width: Tokens.theme-card-w;
+            label: root.names[1];
+            selected: root.current == 1;
+            chosen => { root.choose(1); }
+            step(d) => { root.choose(1 + d); }
+            VerticalLayout {
+                padding: Tokens.space-1 + 2px;
+                spacing: Tokens.space-1;
+                ThemeSwatch {
+                    height: Tokens.theme-swatch-h;
+                    border-radius: Tokens.radius-control - 3px;
+                    border-width: 1px;
+                    border-color: Tokens.border-subtle;
+                    page: Tokens.swatch-light-bg;
+                    dock: Tokens.swatch-light-surface;
+                }
+                Text {
+                    text: root.names[1];
+                    color: Tokens.text-primary;
+                    font-size: Tokens.text-small;
+                    font-weight: root.current == 1 ? 600 : 400;
+                    horizontal-alignment: center;
+                    accessible-role: none;
+                }
+            }
+        }
+
+        c2 := OptionCard {
+            width: Tokens.theme-card-w;
+            label: root.names[2];
+            description: @tr("Segue o tema do Windows.");
+            selected: root.current == 2;
+            chosen => { root.choose(2); }
+            step(d) => { root.choose(2 + d); }
+            VerticalLayout {
+                padding: Tokens.space-1 + 2px;
+                spacing: Tokens.space-1;
+                Rectangle {
+                    height: Tokens.theme-swatch-h;
+                    border-radius: Tokens.radius-control - 3px;
+                    border-width: 1px;
+                    border-color: Tokens.border-subtle;
+                    clip: true;
+                    // Half dark, half light: follows Windows.
+                    HorizontalLayout {
+                        ThemeSwatch {
+                            page: Tokens.swatch-dark-bg;
+                            dock: Tokens.swatch-dark-surface;
+                        }
+                        ThemeSwatch {
+                            page: Tokens.swatch-light-bg;
+                            dock: Tokens.swatch-light-surface;
+                        }
+                    }
+                }
+                Text {
+                    text: root.names[2];
+                    color: Tokens.text-primary;
+                    font-size: Tokens.text-small;
+                    font-weight: root.current == 2 ? 600 : 400;
+                    horizontal-alignment: center;
+                    accessible-role: none;
+                }
+            }
+        }
+    }
+}
+
+// Read-only. Shows the image rendered by the Dock painter when the application provides one,
+// otherwise a generic mock driven by the same settings (never letters as icons).
+export component DockPreview inherits Rectangle {
+    private property <length> dock-h: 68px;
+    private property <length> icon: Settings.icon-size * 1px;
+    private property <length> gap: Settings.icon-spacing * 1px;
+    private property <color> tint: Settings.background == 1 ? Tokens.dock-graphite : Settings.background == 2 ? Tokens.dock-silver : Settings.background == 3 ? Tokens.dock-blue : Tokens.dock-default;
+    height: 96px;
+    accessible-role: image;
+    accessible-label: @tr("Pré-visualização da Dock");
+    changed width => {
+        Settings.preview-width = self.width;
+        Settings.preview-resized();
+    }
+    changed height => {
+        Settings.preview-height = self.height;
+        Settings.preview-resized();
+    }
+    if Settings.has-preview: Image {
+        source: Settings.preview;
+        image-fit: contain;
+        width: parent.width;
+        height: parent.height;
+    }
+    if !Settings.has-preview: Rectangle {
+        width: min(parent.width - 16px, 6 * (root.icon + root.gap) + 2 * 12px);
+        height: root.dock-h;
+        y: (parent.height - self.height) / 2;
+        x: (parent.width - self.width) / 2;
+        border-radius: Settings.radius-mode == 0 ? self.height / 2 : Settings.corner-radius * 1px;
+        background: root.tint.with-alpha(Settings.opacity / 100);
+        border-width: 1px;
+        border-color: Tokens.dock-highlight.with-alpha(0.35);
+        HorizontalLayout {
+            alignment: center;
+            spacing: root.gap;
+            for i in 6: Rectangle {
+                width: root.icon;
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: root.icon;
+                        height: root.icon;
+                        border-radius: Settings.icon-style == 1 ? root.icon * 0.22 : 4px;
+                        background: i == 5 ? Tokens.text-secondary.with-alpha(0.35) : Tokens.surface-elevated;
+                        border-width: 1px;
+                        border-color: Tokens.border-strong.with-alpha(0.5);
+                    }
+                }
+
+                if Settings.show-running && i < 3: Rectangle {
+                    width: 4px;
+                    height: 4px;
+                    border-radius: 2px;
+                    y: parent.height - 12px;
+                    x: (parent.width - self.width) / 2;
+                    background: Tokens.text-primary;
+                }
+            }
+        }
+    }
+}
+
+export component ConfirmDialog inherits Rectangle {
+    in property <string> title;
+    in property <string> body;
+    in property <string> confirm-text;
+    in property <string> cancel-text;
+    callback confirmed();
+    callback cancelled();
+    background: Tokens.scrim;
+    init => {
+        ok.focus();
+    }
+    TouchArea { }
+
+    FocusScope {
+        key-pressed(e) => {
+            if (e.text == Key.Escape) {
+                root.cancelled();
+                return accept;
+            }
+            reject
+        }
+        Rectangle {
+            width: 380px;
+            height: content.preferred-height + 2 * Tokens.space-5;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            background: Tokens.surface-elevated;
+            border-radius: Tokens.radius-popover;
+            border-width: 1px;
+            border-color: Tokens.border-subtle;
+            drop-shadow-offset-y: 4px;
+            drop-shadow-blur: 16px;
+            drop-shadow-color: Tokens.shadow;
+            accessible-role: groupbox;
+            accessible-label: root.title;
+            content := VerticalLayout {
+                padding: Tokens.space-5;
+                spacing: Tokens.space-3;
+                Text {
+                    text: root.title;
+                    color: Tokens.text-primary;
+                    font-size: Tokens.text-title-dialog;
+                    font-weight: 600;
+                    wrap: word-wrap;
+                }
+
+                Text {
+                    text: root.body;
+                    color: Tokens.text-secondary;
+                    font-size: Tokens.text-body;
+                    wrap: word-wrap;
+                }
+
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: Tokens.space-2;
+                    padding-top: Tokens.space-2;
+                    Button {
+                        in-modal: true;
+                        text: root.cancel-text;
+                        clicked => {
+                            root.cancelled();
+                        }
+                    }
+
+                    ok := Button {
+                        in-modal: true;
+                        primary: true;
+                        text: root.confirm-text;
+                        clicked => {
+                            root.confirmed();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

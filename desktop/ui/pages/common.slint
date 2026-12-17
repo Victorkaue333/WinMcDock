@@ -1,0 +1,25 @@
+// Shared page scaffolding (owned by the shell/components agent).
+import { Tokens } from "../tokens.slint";
+
+export component PageTitle inherits Text {
+    color: Tokens.text-primary;
+    font-size: Tokens.text-title-page;
+    font-weight: 600;
+}
+
+// Page title plus a one-line summary of what the page controls.
+export component PageHeader inherits VerticalLayout {
+    in property <string> title;
+    in property <string> subtitle;
+    spacing: Tokens.space-1;
+    PageTitle {
+        text: root.title;
+    }
+
+    if root.subtitle != "": Text {
+        text: root.subtitle;
+        color: Tokens.text-secondary;
+        font-size: Tokens.text-body;
+        wrap: word-wrap;
+    }
+}

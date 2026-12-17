@@ -1,0 +1,217 @@
+import { AboutSlint } from "std-widgets.slint";
+import { Tokens } from "../tokens.slint";
+import { Settings } from "../settings.slint";
+import { Button, InfoBanner, SettingsGroup, SettingsRow, Toggle } from "../components.slint";
+import { PageHeader } from "common.slint";
+
+export component AboutPage inherits VerticalLayout {
+    // Texts keyed by `Settings.update-state` / `update-error` (codes in settings.slint).
+    property <string> update-error-text: [
+        @tr("Não foi possível falar com o GitHub. Verifique a conexão e tente de novo."),
+        @tr("O GitHub limitou as consultas por agora. Tente de novo mais tarde."),
+        @tr("A pasta do WinMcDock não aceita gravação (por exemplo, Arquivos de Programas). Nada foi alterado."),
+        @tr("A versão publicada não passou na verificação de integridade. Nada foi alterado."),
+        @tr("A atualização falhou e a versão anterior ficou salva como windock.old.exe, na pasta do app."),
+        @tr("Não foi possível concluir a atualização. Nada foi alterado; tente de novo."),
+    ][Settings.update-error];
+    property <string> update-status: Settings.update-state == 1 ? @tr("Consultando o GitHub…")
+        : Settings.update-state == 2 ? @tr("Você está na versão mais recente.")
+        : Settings.update-state == 3 ? @tr("Nenhuma versão publicada ainda.")
+        : Settings.update-state == 4 ? @tr("Nova versão {} disponível.", Settings.update-version)
+        : Settings.update-state == 5 ? @tr("Baixando e conferindo a versão {}… O WinMcDock reinicia sozinho.", Settings.update-version)
+        : Settings.update-state == 6 ? @tr("A última tentativa não deu certo.")
+        : @tr("Consulta as versões publicadas no GitHub. Nada é baixado sem a sua confirmação.");
+    spacing: Tokens.space-5;
+    PageHeader {
+        title: @tr("Sobre e atualizações");
+        subtitle: @tr("Versão, atualizações, privacidade e créditos do WinMcDock.");
+    }
+
+    // Hero: official mark (-1 derivative, transparent, no glow), name, version and tagline.
+    Rectangle {
+        background: Tokens.surface;
+        border-radius: Tokens.radius-group;
+        HorizontalLayout {
+            padding: Tokens.space-5;
+            spacing: Tokens.space-5;
+            alignment: start;
+            Image {
+                source: @image-url("../../assets/brand/icon-256.png");
+                width: Tokens.hero-mark;
+                height: Tokens.hero-mark;
+                accessible-role: image;
+                accessible-label: @tr("Ícone do WinMcDock");
+            }
+
+            VerticalLayout {
+                alignment: center;
+                spacing: Tokens.space-1;
+                horizontal-stretch: 1;
+                Text {
+                    text: "WinMcDock";
+                    color: Tokens.text-primary;
+                    font-size: Tokens.text-title-page;
+                    font-weight: 600;
+                }
+
+                Text {
+                    text: @tr("Versão {}", Settings.version);
+                    color: Tokens.text-secondary;
+                    font-size: Tokens.text-body;
+                }
+
+                Text {
+                    text: @tr("Dock nativa para Windows. Leve, local e sem conta.");
+                    color: Tokens.text-secondary;
+                    font-size: Tokens.text-body;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+
+    SettingsGroup {
+        title: @tr("Princípios");
+        SettingsRow {
+            first: true;
+            icon: "\u{EB95}";
+            title: @tr("Licença MIT");
+            description: @tr("Uso, cópia e modificação livres, mantendo o aviso de licença.");
+        }
+
+        SettingsRow {
+            icon: "\u{F384}";
+            title: @tr("Sem telemetria");
+            description: @tr("Nenhum dado é enviado. A internet só é usada quando você pede para verificar atualizações.");
+        }
+
+        SettingsRow {
+            icon: "\u{E977}";
+            title: @tr("Dados só neste PC");
+            description: @tr("As configurações ficam em um arquivo local, sem conta e sem nuvem.");
+        }
+
+        SettingsRow {
+            icon: "\u{E943}";
+            title: @tr("Código aberto");
+            description: @tr("O código-fonte pode ser lido e auditado por qualquer pessoa.");
+        }
+    }
+
+    // ADR-019: only on request; nothing is downloaded before "Atualizar e reiniciar".
+    SettingsGroup {
+        title: @tr("Atualizações");
+        SettingsRow {
+            first: true;
+            icon: "\u{E895}";
+            title: @tr("Verificar atualizações");
+            description: root.update-status;
+            Button {
+                text: Settings.update-state == 1 ? @tr("Verificando…") : @tr("Verificar");
+                a11y-label: @tr("Verificar atualizações");
+                enabled: Settings.update-state != 1 && Settings.update-state != 5;
+                clicked => {
+                    Settings.check-update();
+                }
+            }
+        }
+
+        if Settings.update-state == 6: VerticalLayout {
+            padding: Tokens.space-3;
+            InfoBanner {
+                kind: 1;
+                text: root.update-error-text;
+            }
+        }
+
+        if Settings.update-version != "" && (Settings.update-state == 4 || Settings.update-state == 6): SettingsRow {
+            icon: "\u{E896}";
+            title: @tr("Versão {} disponível", Settings.update-version);
+            description: Settings.update-error == 2 && Settings.update-state == 6 ? @tr("Baixe pela página da versão e substitua o windock.exe.") : @tr("Baixa, confere a integridade (SHA-256) e reinicia. Suas configurações são mantidas.");
+            HorizontalLayout {
+                spacing: Tokens.space-2;
+                Button {
+                    text: @tr("Ver novidades");
+                    a11y-label: @tr("Ver novidades da versão {} no navegador", Settings.update-version);
+                    clicked => {
+                        Settings.open-target(4);
+                    }
+                }
+
+                if !(Settings.update-error == 2 && Settings.update-state == 6): Button {
+                    text: @tr("Atualizar e reiniciar");
+                    primary: true;
+                    clicked => {
+                        Settings.install-update();
+                    }
+                }
+            }
+        }
+
+        SettingsRow {
+            icon: "\u{E823}";
+            title: @tr("Verificar ao abrir");
+            description: @tr("Consulta o GitHub uma vez quando o WinMcDock inicia. Desligado por padrão.");
+            Toggle {
+                label: @tr("Verificar ao abrir");
+                checked <=> Settings.update-check-on-start;
+                toggled => {
+                    Settings.changed();
+                }
+            }
+        }
+    }
+
+    SettingsGroup {
+        title: @tr("Projeto");
+        SettingsRow {
+            first: true;
+            icon: "\u{E8A7}";
+            title: @tr("Repositório no GitHub");
+            description: @tr("Código-fonte, versões publicadas e notas. Abre no navegador.");
+            Button {
+                text: @tr("Abrir");
+                a11y-label: @tr("Abrir o repositório no GitHub");
+                clicked => {
+                    Settings.open-target(2);
+                }
+            }
+        }
+
+        SettingsRow {
+            icon: "\u{EBE8}";
+            title: @tr("Relatar um problema");
+            description: @tr("Abre a página de issues no navegador. Anexe os registros se puder.");
+            Button {
+                text: @tr("Abrir");
+                a11y-label: @tr("Relatar um problema no GitHub");
+                clicked => {
+                    Settings.open-target(3);
+                }
+            }
+        }
+    }
+
+    SettingsGroup {
+        title: @tr("Créditos");
+        Rectangle {
+            height: Tokens.about-slint-h;
+            // The Slint royalty-free licence requires this attribution.
+            AboutSlint {
+                accessible-role: image;
+                accessible-label: @tr("Feito com Slint");
+            }
+        }
+
+        SettingsRow {
+            icon: "\u{E8D2}";
+            title: @tr("Fontes Segoe UI Variable e Segoe Fluent Icons");
+            description: @tr("Fontes do sistema Windows; não são distribuídas com o app.");
+        }
+
+        SettingsRow {
+            icon: "\u{E946}";
+            title: @tr("Não é afiliado à Apple nem à Microsoft.");
+        }
+    }
+}

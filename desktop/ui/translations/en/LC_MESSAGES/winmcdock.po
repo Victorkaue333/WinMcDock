@@ -1,0 +1,1222 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Limpar pesquisa"
+msgstr "Clear search"
+
+msgid "Padrão do tema"
+msgstr "Theme default"
+
+msgid "Grafite"
+msgstr "Graphite"
+
+msgid "Prata"
+msgstr "Silver"
+
+msgid "Azul"
+msgstr "Blue"
+
+msgid "Tema"
+msgstr "Theme"
+
+msgid "Escuro"
+msgstr "Dark"
+
+msgid "Claro"
+msgstr "Light"
+
+msgid "Sistema"
+msgstr "System"
+
+msgid "Pré-visualização da Dock"
+msgstr "Dock preview"
+
+msgid "Geral"
+msgstr "General"
+
+msgid "Inicialização"
+msgstr "Startup"
+
+msgid "Iniciar com o sistema"
+msgstr "Start with the system"
+
+msgid "Idioma da interface"
+msgstr "Interface language"
+
+msgid "Português (Brasil)"
+msgstr "Português (Brasil)"
+
+msgid "English"
+msgstr "English"
+
+msgid "Restaurar configurações padrão"
+msgstr "Restore default settings"
+
+msgid "Restaurar…"
+msgstr "Restore…"
+
+msgid "Aparência"
+msgstr "Appearance"
+
+msgid "Material"
+msgstr "Material"
+
+msgid "Estilo"
+msgstr "Style"
+
+msgid "Sólido"
+msgstr "Solid"
+
+msgid "Cor do fundo"
+msgstr "Background color"
+
+msgid "Opacidade"
+msgstr "Opacity"
+
+msgid "Formato dos cantos"
+msgstr "Corner shape"
+
+msgid "Cápsula"
+msgstr "Capsule"
+
+msgid "Raio fixo"
+msgstr "Fixed radius"
+
+msgid "Raio dos cantos"
+msgstr "Corner radius"
+
+msgid "Layout"
+msgstr "Layout"
+
+msgid "Geometria"
+msgstr "Geometry"
+
+msgid "Tamanho dos ícones"
+msgstr "Icon size"
+
+msgid "Espaçamento"
+msgstr "Spacing"
+
+msgid "Posição"
+msgstr "Position"
+
+msgid "Margem inferior"
+msgstr "Bottom margin"
+
+msgid "Ícones"
+msgstr "Icons"
+
+msgid "Estilo dos ícones"
+msgstr "Icon style"
+
+msgid "Animações"
+msgstr "Animations"
+
+msgid "Dock"
+msgstr "Dock"
+
+msgid "Magnificação ao passar o mouse"
+msgstr "Magnify on hover"
+
+msgid "Escala máxima"
+msgstr "Maximum scale"
+
+msgid "Salto ao abrir aplicativo"
+msgstr "Bounce when launching an app"
+
+msgid "Acessibilidade"
+msgstr "Accessibility"
+
+msgid "Desfoque do fundo"
+msgstr "Background blur"
+
+msgid "Enumeração de janelas"
+msgstr "Window enumeration"
+
+msgid "Ativação de janelas"
+msgstr "Window activation"
+
+msgid "Miniaturas de janelas"
+msgstr "Window thumbnails"
+
+msgid "Selos de notificação"
+msgstr "Notification badges"
+
+msgid "Ícones de bandeja de terceiros"
+msgstr "Third-party tray icons"
+
+msgid "Volume"
+msgstr "Volume"
+
+msgid "Microfone"
+msgstr "Microphone"
+
+msgid "Troca de dispositivo de saída"
+msgstr "Output device switching"
+
+msgid "Estado da rede"
+msgstr "Network status"
+
+msgid "Bateria"
+msgstr "Battery"
+
+msgid "Idioma do teclado"
+msgstr "Keyboard language"
+
+msgid "Início com o sistema"
+msgstr "Start with the system"
+
+msgid "Vários monitores"
+msgstr "Multiple monitors"
+
+msgid "Mostrar área de trabalho"
+msgstr "Show desktop"
+
+msgid "Controles"
+msgstr "Controls"
+
+msgid "Mostrar a Dock"
+msgstr "Show the Dock"
+
+msgid "Indicadores de execução"
+msgstr "Running indicators"
+
+msgid "Recursos detectados neste sistema"
+msgstr "Features detected on this system"
+
+msgid "Suportado"
+msgstr "Supported"
+
+msgid "Limitado"
+msgstr "Limited"
+
+msgid "Indisponível"
+msgstr "Unavailable"
+
+msgid "Sobre e atualizações"
+msgstr "About and updates"
+
+msgid "Ícone do WinMcDock"
+msgstr "WinMcDock icon"
+
+msgid "Versão {}"
+msgstr "Version {}"
+
+msgid "Licença MIT"
+msgstr "MIT license"
+
+msgid "Atualizações"
+msgstr "Updates"
+
+msgid "Verificar atualizações"
+msgstr "Check for updates"
+
+msgid "Créditos"
+msgstr "Credits"
+
+msgid "Feito com Slint"
+msgstr "Made with Slint"
+
+msgid "Janelas"
+msgstr "Windows"
+
+msgid "Multimídia"
+msgstr "Media"
+
+msgid "Monitores"
+msgstr "Monitors"
+
+msgid "Desempenho"
+msgstr "Performance"
+
+msgid "Versão"
+msgstr "Version"
+
+msgid "WinMcDock — Centro de Controle"
+msgstr "WinMcDock — Control Center"
+
+msgid "Pesquisar configurações"
+msgstr "Search settings"
+
+msgid "Resultados da pesquisa"
+msgstr "Search results"
+
+msgid "Restaurar configurações?"
+msgstr "Restore settings?"
+
+
+msgid "Restaurar"
+msgstr "Restore"
+
+msgid "Cancelar"
+msgstr "Cancel"
+
+msgid "60 quadros por segundo ou mais, guiada pelo tempo."
+msgstr "60 frames per second or more, time-driven."
+
+msgid "A Dock não cobre apps e jogos em tela cheia."
+msgstr "The Dock does not cover full-screen apps and games."
+
+msgid "Abertura"
+msgstr "Startup"
+
+msgid "Abre a Dock quando você entra no Windows. Sem privilégios de administrador."
+msgstr "Opens the Dock when you sign in to Windows. No administrator rights."
+
+msgid "Ajustados a uma grade comum"
+msgstr "Fitted to a common grid"
+
+msgid "Ajustes por monitor"
+msgstr "Per-monitor settings"
+
+msgid "Animação"
+msgstr "Animation"
+
+msgid "Aplicativos"
+msgstr "Apps"
+
+msgid "Arraste um app fixado para mudar sua posição na Dock."
+msgstr "Drag a pinned app to change its place in the Dock."
+
+msgid "Arredondamento das pontas da Dock."
+msgstr "Rounding of the Dock ends."
+
+msgid "As configurações ficam em um arquivo local, sem conta e sem nuvem."
+msgstr "Settings live in a local file, with no account and no cloud."
+
+msgid "Atalho de teclado para a Dock"
+msgstr "Keyboard shortcut for the Dock"
+
+msgid "Atalho para as configurações de som do Windows."
+msgstr "Shortcut to the Windows sound settings."
+
+msgid "Borda"
+msgstr "Edge"
+
+msgid "Borda e tamanho próprios para cada tela."
+msgstr "Own edge and size for each screen."
+
+msgid "Bordas esquerda e direita"
+msgstr "Left and right edges"
+
+msgid "Botão Mostrar área de trabalho"
+msgstr "Show desktop button"
+
+msgid "Botão depois do relógio; clique mostra a área de trabalho, clique de novo restaura as janelas."
+msgstr "Button after the clock; one click shows the desktop, another click restores the windows."
+
+msgid "Cada ícone é lido do aplicativo ou do Windows; nada é baixado."
+msgstr "Each icon is read from the app or from Windows; nothing is downloaded."
+
+msgid "Cantos"
+msgstr "Corners"
+
+msgid "Capa e título"
+msgstr "Cover and title"
+
+msgid "Chega em uma versão futura. Nada aqui está ativo ainda."
+msgstr "Coming in a future version. Nothing here is active yet."
+
+msgid "Com movimento reduzido, a Dock não salta ao abrir aplicativos e a magnificação muda de tamanho na hora, sem transição."
+msgstr "With reduced motion, the Dock does not bounce when apps open and magnification changes size at once, without a transition."
+
+msgid "Como a Dock reage ao cursor e à abertura de aplicativos."
+msgstr "How the Dock reacts to the pointer and to apps opening."
+
+msgid "Como o WinMcDock inicia, fala com você e cuida dos seus dados."
+msgstr "How WinMcDock starts, speaks to you and handles your data."
+
+msgid "Como os ícones são preparados"
+msgstr "How icons are prepared"
+
+msgid "Controles da Dock e o que este computador oferece ao WinMcDock."
+msgstr "Dock controls and what this computer offers WinMcDock."
+
+msgid "Controles de mídia"
+msgstr "Media controls"
+
+msgid "Cores da Dock e desta janela."
+msgstr "Colors of the Dock and of this window."
+
+msgid "Cápsula arredonda as pontas por inteiro."
+msgstr "Capsule rounds the ends completely."
+
+msgid "Código aberto"
+msgstr "Open source"
+
+msgid "Dados só neste PC"
+msgstr "Data only on this PC"
+
+msgid "De 20 a 50 MB com a Dock parada."
+msgstr "20 to 50 MB with the Dock idle."
+
+msgid "Desenho sob demanda"
+msgstr "On-demand drawing"
+
+msgid "Desligada"
+msgstr "Off"
+
+msgid "Desligada, a Dock sai da tela; reative aqui ou pelo ícone na bandeja."
+msgstr "When off, the Dock leaves the screen; turn it back on here or from the tray icon."
+
+msgid "Disponível com raio fixo."
+msgstr "Available with fixed radius."
+
+msgid "Dispositivo de saída"
+msgstr "Output device"
+
+msgid "Distância entre a Dock e a borda inferior da tela."
+msgstr "Distance between the Dock and the bottom edge of the screen."
+
+msgid "Também define a faixa reservada da barra principal."
+msgstr "Also sets the strip reserved for the main bar."
+
+msgid "Distância entre um ícone e o seguinte."
+msgstr "Distance between one icon and the next."
+
+msgid "Dock centralizada na borda inferior da tela"
+msgstr "Dock centered on the bottom edge of the screen"
+
+msgid "Dock em todos os monitores"
+msgstr "Dock on every monitor"
+
+msgid "Dock nativa para Windows. Leve, local e sem conta."
+msgstr "Native dock for Windows. Light, local and account-free."
+
+msgid "Dock vertical na lateral da tela."
+msgstr "Vertical Dock on the side of the screen."
+
+msgid "Dock visível em menos de 1 s depois de iniciar."
+msgstr "Dock visible less than 1 s after starting."
+
+msgid "Em breve"
+msgstr "Coming soon"
+
+msgid "Em repouso"
+msgstr "At rest"
+
+msgid "Energia"
+msgstr "Power"
+
+msgid "Escolha como os ícones dos aplicativos aparecem na Dock."
+msgstr "Choose how app icons look in the Dock."
+
+msgid "Escolha qual player os controles comandam."
+msgstr "Choose which player the controls command."
+
+msgid "Espaçamento entre ícones"
+msgstr "Spacing between icons"
+
+msgid "Esquerda e direita: em breve. O monitor fica em Monitores."
+msgstr "Left and right: coming soon. The monitor is chosen in Monitors."
+
+msgid "Fixa na borda inferior enquanto a Dock é a barra principal."
+msgstr "Fixed to the bottom edge while the Dock is the main bar."
+
+msgid "Estado do microfone visível na Dock."
+msgstr "Microphone state visible in the Dock."
+
+msgid "Fontes Segoe UI Variable e Segoe Fluent Icons"
+msgstr "Segoe UI Variable and Segoe Fluent Icons fonts"
+
+msgid "Fontes do sistema Windows; não são distribuídas com o app."
+msgstr "Windows system fonts; not shipped with the app."
+
+msgid "Guardados neste PC"
+msgstr "Stored on this PC"
+
+msgid "Idioma"
+msgstr "Language"
+
+
+msgid "Indisponível neste sistema: {}"
+msgstr "Unavailable on this system: {}"
+
+msgid "Inferior (centralizada)"
+msgstr "Bottom (centered)"
+
+msgid "Interação"
+msgstr "Interaction"
+
+msgid "Janelas maximizadas param antes da Dock."
+msgstr "Maximized windows stop before the Dock."
+
+msgid "Ligada"
+msgstr "On"
+
+msgid "Magnificação"
+msgstr "Magnification"
+
+msgid "Mais alta lê melhor; mais baixa mostra o fundo."
+msgstr "Higher reads better; lower shows the background."
+
+msgid "Marca abaixo do ícone dos apps que estão abertos."
+msgstr "Mark below the icon of apps that are open."
+
+msgid "Margens vazias são removidas e todos ficam do mesmo tamanho, sem distorcer."
+msgstr "Empty margins are removed and all icons get the same size, without distortion."
+
+msgid "Material leve, contorno discreto, itens do sistema sem ladrilho."
+msgstr "Light material, subtle outline, system items without tiles."
+
+msgid "Memória"
+msgstr "Memory"
+
+msgid "Sistema segue a opção Efeitos de animação do Windows."
+msgstr "System follows the Windows Animation effects option."
+
+msgid "Meta"
+msgstr "Target"
+
+msgid "Metas do projeto, ainda não medidas. Nada aqui é resultado de teste."
+msgstr "Project targets, not yet measured. Nothing here is a test result."
+
+msgid "Miniaturas das janelas ao parar o mouse no ícone do app."
+msgstr "Window thumbnails when you hover over the app icon."
+
+msgid "Mostra a capa e o nome do que está tocando."
+msgstr "Shows the cover and name of what is playing."
+
+msgid "Média abaixo de 0,5% de um núcleo com a Dock parada."
+msgstr "Average below 0.5% of one core with the Dock idle."
+
+msgid "Mídia em reprodução"
+msgstr "Now playing"
+
+msgid "Nada encontrado para “{}”."
+msgstr "Nothing found for “{}”."
+
+msgid "Nenhum ajuste corresponde à pesquisa"
+msgstr "No setting matches your search"
+
+
+msgid "Nesta versão do Windows, o efeito de vidro usa um fundo tingido, sem desfoque real."
+msgstr "On this version of Windows, the glass effect uses a tinted background without real blur."
+
+
+msgid "Não exige administrador e não altera a barra de tarefas do Windows nem o Explorer."
+msgstr "Needs no administrator rights and changes neither the Windows taskbar nor Explorer."
+
+msgid "Não é afiliado à Apple nem à Microsoft."
+msgstr "Not affiliated with Apple or Microsoft."
+
+msgid "O código-fonte pode ser lido e auditado por qualquer pessoa."
+msgstr "Anyone can read and audit the source code."
+
+msgid "O ícone num quadrado arredondado na cor do próprio aplicativo, sem cortar o logotipo."
+msgstr "The icon on a rounded square in the app's own colour, without cropping the logo."
+
+msgid "O ícone dá um salto curto quando você abre o aplicativo pela Dock."
+msgstr "The icon bounces briefly when you open the app from the Dock."
+
+msgid "O ícone original do aplicativo, sem moldura."
+msgstr "The app's original icon, without a frame."
+
+msgid "Oculta a barra do Windows; ela volta quando a Dock fecha."
+msgstr "Hides the Windows taskbar; it comes back when the Dock closes."
+
+msgid "Ocultar automaticamente"
+msgstr "Hide automatically"
+
+msgid "Ocultar em tela cheia"
+msgstr "Hide in full screen"
+
+msgid "Os números entram em um relatório de benchmark quando forem medidos."
+msgstr "The numbers go into a benchmark report once they are measured."
+
+msgid "Os ícones perto do cursor crescem e os vizinhos abrem espaço."
+msgstr "Icons near the pointer grow and their neighbors make room."
+
+msgid "Padrão"
+msgstr "Default"
+
+msgid "Pede confirmação antes de aplicar."
+msgstr "Asks for confirmation first."
+
+msgid "Planejado"
+msgstr "Planned"
+
+msgid "Posição e espaço"
+msgstr "Position and space"
+
+msgid "Princípios"
+msgstr "Principles"
+
+msgid "Privacidade"
+msgstr "Privacy"
+
+msgid "Processador"
+msgstr "Processor"
+
+msgid "Prévia de janelas"
+msgstr "Window previews"
+
+msgid "Páginas de configuração"
+msgstr "Settings pages"
+
+msgid "Redesenha só quando algo muda; GPU quase ociosa."
+msgstr "Redraws only when something changes; GPU almost idle."
+
+msgid "Reduzir movimento"
+msgstr "Reduce motion"
+
+msgid "Reordenar arrastando"
+msgstr "Drag to reorder"
+
+msgid "Reservar espaço na tela"
+msgstr "Reserve screen space"
+
+msgid "Resposta"
+msgstr "Responsiveness"
+
+msgid "Segue o tema do Windows."
+msgstr "Follows the Windows theme."
+
+msgid "Sem conta e sem telemetria: nenhum dado sai deste computador."
+msgstr "No account and no telemetry: no data leaves this computer."
+
+msgid "Sem telemetria"
+msgstr "No telemetry"
+
+msgid "Sem timers rápidos nem despertares em repouso."
+msgstr "No fast timers or wake-ups at rest."
+
+msgid "Seus ajustes ficam só neste PC · v{}"
+msgstr "Your settings stay on this PC · v{}"
+
+msgid "Seções"
+msgstr "Sections"
+
+msgid "Sobre"
+msgstr "About"
+
+msgid "Some quando o mouse sai; não combina com reservar espaço."
+msgstr "Hides when the mouse leaves; does not combine with reserving space."
+
+msgid "Superfície lisa, sem efeito de vidro."
+msgstr "Plain surface, no glass effect."
+
+msgid "Tamanho de cada ícone em repouso."
+msgstr "Size of each icon at rest."
+
+msgid "Tamanho do ícone sob o cursor."
+msgstr "Size of the icon under the pointer."
+
+msgid "Tamanho, espaçamento e posição da Dock na tela."
+msgstr "Size, spacing and position of the Dock on screen."
+
+msgid "Tema, material e cantos da Dock. As mudanças valem na hora."
+msgstr "Dock theme, material and corners. Changes apply right away."
+
+msgid "Tente outra palavra, como “tema” ou “ícones”."
+msgstr "Try another word, like “theme” or “icons”."
+
+msgid "Tocar, pausar e pular faixa pela Dock."
+msgstr "Play, pause and skip tracks from the Dock."
+
+msgid "Tom aplicado ao material da Dock."
+msgstr "Tint applied to the Dock material."
+
+msgid "Tudo fica neste computador"
+msgstr "Everything stays on this computer"
+
+msgid "Um atalho leva o foco à Dock sem usar o mouse."
+msgstr "A shortcut moves focus to the Dock without the mouse."
+
+msgid "Um cache local evita refazer o trabalho; ele é renovado quando o aplicativo muda."
+msgstr "A local cache avoids redoing the work; it is refreshed when the app changes."
+
+msgid "Uma Dock em cada tela, ou só na tela escolhida."
+msgstr "One Dock on each screen, or only on the chosen one."
+
+msgid "Usar só a Dock"
+msgstr "Use only the Dock"
+
+msgid "Uso, cópia e modificação livres, mantendo o aviso de licença."
+msgstr "Free to use, copy and modify, keeping the license notice."
+
+
+msgid "Vidro mais leitoso, com borda luminosa."
+msgstr "Milkier glass with a bright edge."
+
+msgid "Vidro tingido com realce claro no topo."
+msgstr "Tinted glass with a light highlight on top."
+
+
+msgid "Vários players ao mesmo tempo"
+msgstr "Several players at once"
+
+msgid "Vêm do próprio aplicativo"
+msgstr "Taken from the app itself"
+
+msgid "{n} ajuste encontrado"
+msgid_plural "{n} ajustes encontrados"
+msgstr[0] "{n} setting found"
+msgstr[1] "{n} settings found"
+
+msgid "Áudio"
+msgstr "Audio"
+
+msgid "Itens da Dock"
+msgstr "Dock items"
+
+msgid "Ilha"
+msgstr "Island"
+
+msgid "Mostrar a Ilha no topo da tela"
+msgstr "Show the Island at the top of the screen"
+
+msgid "Mostrar o que está tocando"
+msgstr "Show what is playing"
+
+msgid "Apps fixados"
+msgstr "Pinned apps"
+
+msgid "A Ilha no topo da tela. Controles de mídia e áudio na Dock chegam em versões futuras."
+msgstr "The Island at the top of the screen. Media and audio controls in the Dock come in future versions."
+
+msgid "Uma pílula discreta no alto do monitor principal."
+msgstr "A discreet pill at the top of the main monitor."
+
+msgid "Título e artista da mídia em reprodução, quando houver."
+msgstr "Title and artist of the media playing, if any."
+
+msgid "Mover {} para cima"
+msgstr "Move {} up"
+
+msgid "Mover {} para baixo"
+msgstr "Move {} down"
+
+msgid "Remover {} da Dock"
+msgstr "Remove {} from the Dock"
+
+msgid "Os apps fixados, na ordem em que aparecem na Dock. As mudanças valem na hora."
+msgstr "Pinned apps, in the order they appear in the Dock. Changes apply right away."
+
+msgid "Nenhum app fixado"
+msgstr "No pinned apps"
+
+msgid "Escolha um app em Adicionar à Dock ou solte um na Dock."
+msgstr "Pick an app in Add to the Dock, or drop one on the Dock."
+
+msgid "Sem desfoque real: a Dock usa um fundo tingido."
+msgstr "No real blur: the Dock uses a tinted background."
+
+msgid "Requer o Windows 11 22H2 ou mais recente."
+msgstr "Requires Windows 11 22H2 or later."
+
+msgid "Não foi possível identificar a versão do Windows."
+msgstr "Could not identify the Windows version."
+
+msgid "O Windows pode impedir que um app venha para a frente."
+msgstr "Windows may stop an app from coming to the front."
+
+msgid "Ainda não disponível nesta versão."
+msgstr "Not available in this version yet."
+
+msgid "O Windows não oferece uma forma pública de fazer isso."
+msgstr "Windows offers no public way to do this."
+
+msgid "Nenhum dispositivo de saída de áudio encontrado."
+msgstr "No audio output device found."
+
+msgid "Sem forma pública no Windows; use as configurações de som."
+msgstr "No public way in Windows; use the sound settings."
+
+msgid "O serviço de rede do Windows não respondeu."
+msgstr "The Windows network service did not respond."
+
+msgid "Não foi possível ler o estado de energia."
+msgstr "Could not read the power status."
+
+msgid "Este computador não tem bateria."
+msgstr "This computer has no battery."
+
+msgid "O estado da bateria é desconhecido."
+msgstr "The battery status is unknown."
+
+msgid "Não verificado neste sistema."
+msgstr "Not checked on this system."
+
+msgid "Não disponível neste sistema."
+msgstr "Not available on this system."
+
+msgid "Adicionar à Dock"
+msgstr "Add to the Dock"
+
+msgid "{}, já está na Dock"
+msgstr "{}, already in the Dock"
+
+msgid "Na Dock"
+msgstr "In the Dock"
+
+msgid "Adicionar {} à Dock"
+msgstr "Add {} to the Dock"
+
+msgid "Pesquisar apps instalados"
+msgstr "Search installed apps"
+
+msgid "Nenhum app instalado na lista"
+msgstr "No installed apps listed"
+
+msgid "Nenhum app corresponde a “{}”"
+msgstr "No app matches “{}”"
+
+msgid "Os apps instalados aparecem aqui assim que o Windows os informar."
+msgstr "Installed apps show up here as soon as Windows reports them."
+
+msgid "Tente outro nome."
+msgstr "Try another name."
+
+msgid "Apps instalados"
+msgstr "Installed apps"
+
+msgid "Você também pode arrastar apps direto para a Dock para fixá-los, e reordenar arrastando os ícones na própria Dock."
+msgstr "You can also drag apps straight onto the Dock to pin them, and reorder by dragging icons on the Dock itself."
+
+msgid "Itens do sistema"
+msgstr "System items"
+
+msgid "Iniciar"
+msgstr "Start"
+
+msgid "Abre o menu Iniciar do Windows."
+msgstr "Opens the Windows Start menu."
+
+msgid "Mostrar Iniciar na Dock"
+msgstr "Show Start in the Dock"
+
+msgid "Pesquisar"
+msgstr "Search"
+
+msgid "Abre a pesquisa do Windows."
+msgstr "Opens Windows search."
+
+msgid "Mostrar Pesquisar na Dock"
+msgstr "Show Search in the Dock"
+
+msgid "Visão de tarefas"
+msgstr "Task View"
+
+msgid "Mostra as janelas abertas e as áreas de trabalho."
+msgstr "Shows open windows and desktops."
+
+msgid "Mostrar Visão de tarefas na Dock"
+msgstr "Show Task View in the Dock"
+
+msgid "Lixeira"
+msgstr "Recycle Bin"
+
+msgid "Abre a Lixeira; o ícone mostra se ela tem itens."
+msgstr "Opens the Recycle Bin; the icon shows whether it has items."
+
+msgid "Mostrar Lixeira na Dock"
+msgstr "Show Recycle Bin in the Dock"
+
+msgid "Importar da barra do Windows"
+msgstr "Import from the Windows taskbar"
+
+msgid "Adiciona os apps fixados na barra de tarefas; os que já estão na Dock não se repetem."
+msgstr "Adds the apps pinned to the taskbar; apps already in the Dock are not repeated."
+
+msgid "Importar"
+msgstr "Import"
+
+msgid "“Sistema” segue o idioma do Windows. A troca vale na hora."
+msgstr "“System” follows the Windows language. Changes apply right away."
+
+msgid "Pasta de configurações"
+msgstr "Settings folder"
+
+msgid "Onde fica o arquivo com as suas preferências."
+msgstr "Where the file with your preferences is kept."
+
+msgid "Abrir"
+msgstr "Open"
+
+msgid "Abrir a pasta de configurações"
+msgstr "Open the settings folder"
+
+msgid "Pasta de registros"
+msgstr "Logs folder"
+
+msgid "Registros técnicos para relatar um problema. Não contêm dados pessoais."
+msgstr "Technical logs for reporting a problem. They hold no personal data."
+
+msgid "Abrir a pasta de registros"
+msgstr "Open the logs folder"
+
+msgid "Volta aparência, layout, ícones, animações, idioma e itens do sistema ao padrão. Os apps fixados na Dock são mantidos."
+msgstr "Resets appearance, layout, icons, animations, language and system items to their defaults. Apps pinned to the Dock are kept."
+
+msgid "Também desligar “Iniciar com o sistema”"
+msgstr "Also turn off “Start with Windows”"
+
+msgid "Sem marcar, a Dock continua abrindo com o Windows."
+msgstr "If left off, the Dock keeps opening with Windows."
+
+msgid "Já está desligado."
+msgstr "Already off."
+
+msgid "As preferências voltam ao padrão e a Dock deixa de abrir com o Windows. Os apps fixados são mantidos."
+msgstr "Preferences go back to their defaults and the Dock stops opening with Windows. Pinned apps are kept."
+
+msgid "As preferências voltam ao padrão. Os apps fixados e o início com o Windows são mantidos."
+msgstr "Preferences go back to their defaults. Pinned apps and starting with Windows are kept."
+
+msgid "Versão, atualizações, privacidade e créditos do WinMcDock."
+msgstr "Version, updates, privacy and credits of WinMcDock."
+
+msgid "Nenhum dado é enviado. A internet só é usada quando você pede para verificar atualizações."
+msgstr "No data is sent. The internet is only used when you ask to check for updates."
+
+msgid "Não foi possível falar com o GitHub. Verifique a conexão e tente de novo."
+msgstr "Could not reach GitHub. Check your connection and try again."
+
+msgid "O GitHub limitou as consultas por agora. Tente de novo mais tarde."
+msgstr "GitHub is limiting requests for now. Try again later."
+
+msgid "A pasta do WinMcDock não aceita gravação (por exemplo, Arquivos de Programas). Nada foi alterado."
+msgstr "The WinMcDock folder cannot be written to (for example, Program Files). Nothing was changed."
+
+msgid "A versão publicada não passou na verificação de integridade. Nada foi alterado."
+msgstr "The published version failed the integrity check. Nothing was changed."
+
+msgid "A atualização falhou e a versão anterior ficou salva como windock.old.exe, na pasta do app."
+msgstr "The update failed and the previous version was kept as windock.old.exe in the app folder."
+
+msgid "Não foi possível concluir a atualização. Nada foi alterado; tente de novo."
+msgstr "The update could not be completed. Nothing was changed; try again."
+
+msgid "Consultando o GitHub…"
+msgstr "Checking GitHub…"
+
+msgid "Você está na versão mais recente."
+msgstr "You are on the latest version."
+
+msgid "Nenhuma versão publicada ainda."
+msgstr "No version published yet."
+
+msgid "Nova versão {} disponível."
+msgstr "New version {} available."
+
+msgid "Baixando e conferindo a versão {}… O WinMcDock reinicia sozinho."
+msgstr "Downloading and verifying version {}… WinMcDock restarts on its own."
+
+msgid "A última tentativa não deu certo."
+msgstr "The last attempt did not work."
+
+msgid "Consulta as versões publicadas no GitHub. Nada é baixado sem a sua confirmação."
+msgstr "Looks up the versions published on GitHub. Nothing is downloaded without your confirmation."
+
+msgid "Verificando…"
+msgstr "Checking…"
+
+msgid "Verificar"
+msgstr "Check"
+
+msgid "Versão {} disponível"
+msgstr "Version {} available"
+
+msgid "Baixe pela página da versão e substitua o windock.exe."
+msgstr "Download it from the version page and replace windock.exe."
+
+msgid "Baixa, confere a integridade (SHA-256) e reinicia. Suas configurações são mantidas."
+msgstr "Downloads, checks integrity (SHA-256) and restarts. Your settings are kept."
+
+msgid "Ver novidades"
+msgstr "See what's new"
+
+msgid "Ver novidades da versão {} no navegador"
+msgstr "See what's new in version {} in the browser"
+
+msgid "Atualizar e reiniciar"
+msgstr "Update and restart"
+
+msgid "Verificar ao abrir"
+msgstr "Check at startup"
+
+msgid "Consulta o GitHub uma vez quando o WinMcDock inicia. Desligado por padrão."
+msgstr "Checks GitHub once when WinMcDock starts. Off by default."
+
+msgid "Projeto"
+msgstr "Project"
+
+msgid "Repositório no GitHub"
+msgstr "GitHub repository"
+
+msgid "Código-fonte, versões publicadas e notas. Abre no navegador."
+msgstr "Source code, published versions and notes. Opens in the browser."
+
+msgid "Abrir o repositório no GitHub"
+msgstr "Open the GitHub repository"
+
+msgid "Relatar um problema"
+msgstr "Report a problem"
+
+msgid "Abre a página de issues no navegador. Anexe os registros se puder."
+msgstr "Opens the issues page in the browser. Attach the logs if you can."
+
+msgid "Relatar um problema no GitHub"
+msgstr "Report a problem on GitHub"
+
+msgid "Clique no app aberto minimiza a janela"
+msgstr "Clicking an open app minimizes its window"
+
+msgid "Mostrar apps abertos que não estão fixados"
+msgstr "Show open apps that are not pinned"
+
+msgid "Separador entre fixados e abertos"
+msgstr "Separator between pinned and open apps"
+
+msgid "Indicador de app aberto"
+msgstr "Open app indicator"
+
+msgid "Prévia das janelas ao passar o mouse"
+msgstr "Window preview on hover"
+
+msgid "Atraso da prévia"
+msgstr "Preview delay"
+
+msgid "Mostrar a Visão de Tarefas na Dock"
+msgstr "Show Task View in the Dock"
+
+msgid "Como a Dock mostra e controla os apps abertos."
+msgstr "How the Dock shows and handles open apps."
+
+msgid "Clique"
+msgstr "Click"
+
+msgid "Como na barra do Windows. Desligado, o clique só traz a janela para a frente."
+msgstr "Like the Windows taskbar. When off, a click only brings the window to the front."
+
+msgid "Apps abertos"
+msgstr "Open apps"
+
+msgid "Aparecem depois dos fixados enquanto tiverem uma janela aberta."
+msgstr "They appear after the pinned apps while they have an open window."
+
+msgid "Uma linha fina antes dos apps abertos que não estão fixados."
+msgstr "A thin line before the open apps that are not pinned."
+
+msgid "Marca abaixo do ícone dos apps que têm janela aberta."
+msgstr "Mark below the icon of apps with an open window."
+
+msgid "Ponto"
+msgstr "Dot"
+
+msgid "Linha"
+msgstr "Line"
+
+msgid "Desligado"
+msgstr "Off"
+
+msgid "Prévia"
+msgstr "Preview"
+
+msgid "Ainda não disponível neste sistema."
+msgstr "Not available on this system yet."
+
+msgid "Tempo parado sobre o ícone antes de a prévia abrir."
+msgstr "How long to rest on the icon before the preview opens."
+
+msgid "Botão que mostra as janelas abertas e as áreas de trabalho. A mesma opção fica em Itens da Dock."
+msgstr "Button that shows open windows and desktops. The same option is in Dock items."
+
+msgid "Em qual tela a Dock aparece. A troca vale na hora."
+msgstr "Which screen shows the Dock. Changes apply right away."
+
+msgid "Com a WinMcDock como barra principal, a Dock fica no monitor principal."
+msgstr "With WinMcDock as the main bar, the Dock stays on the primary monitor."
+
+msgid "O monitor escolhido não está conectado. A Dock está no monitor principal e volta para ele quando for reconectado."
+msgstr "The chosen monitor is not connected. The Dock is on the primary monitor and moves back when it is reconnected."
+
+msgid "Mostrar a Dock em"
+msgstr "Show the Dock on"
+
+msgid "Monitor principal"
+msgstr "Primary monitor"
+
+msgid "Segue o monitor que o Windows marca como principal."
+msgstr "Follows the monitor Windows marks as primary."
+
+msgid "Monitor {}"
+msgstr "Monitor {}"
+
+msgid "Monitor {} · {}"
+msgstr "Monitor {} · {}"
+
+msgid "{} × {} · escala {}% · principal"
+msgstr "{} × {} · {}% scale · primary"
+
+msgid "{} × {} · escala {}%"
+msgstr "{} × {} · {}% scale"
+
+msgid "Uma Dock em cada monitor"
+msgstr "One Dock on each monitor"
+
+msgid "Quanto o WinMcDock usa agora. Atualiza a cada segundo enquanto esta página está aberta."
+msgstr "What WinMcDock uses right now. Updates every second while this page is open."
+
+msgid "Números do próprio WinMcDock, lidos do Windows neste PC. Nada é enviado."
+msgstr "WinMcDock's own numbers, read from Windows on this PC. Nothing is sent."
+
+msgid "Agora"
+msgstr "Now"
+
+msgid "Média dos últimos 3 s, em relação ao computador todo."
+msgstr "Average of the last 3 s, as a share of the whole computer."
+
+msgid "Memória em uso"
+msgstr "Memory in use"
+
+msgid "Conjunto de trabalho: o que ocupa a memória física agora."
+msgstr "Working set: what sits in physical memory now."
+
+msgid "Memória privada"
+msgstr "Private memory"
+
+msgid "Memória reservada só para o WinMcDock."
+msgstr "Memory committed to WinMcDock alone."
+
+msgid "Threads"
+msgstr "Threads"
+
+msgid "Handles"
+msgstr "Handles"
+
+msgid "Objetos do Windows abertos pelo WinMcDock."
+msgstr "Windows objects opened by WinMcDock."
+
+msgid "Economia"
+msgstr "Saving"
+
+msgid "Modo economia"
+msgstr "Saver mode"
+
+msgid "Desliga a magnificação e reduz o movimento da Dock."
+msgstr "Turns off magnification and reduces Dock motion."
+
+msgid "Todos os monitores"
+msgstr "All monitors"
+
+msgid "Uma Dock em cada tela, com os mesmos itens; cada uma reage ao seu mouse."
+msgstr "One Dock on each screen, with the same items; each one follows its own pointer."
+
+msgid "Com a WinMcDock como barra principal, a Dock fica no monitor principal; com “Todos os monitores”, as outras telas também ganham uma."
+msgstr "With WinMcDock as the main bar, the Dock stays on the primary monitor; with “All monitors”, the other screens get one too."
+
+msgid "Dock em cada monitor"
+msgstr "Dock on each monitor"
+
+msgid "Ilha sempre visível"
+msgstr "Island always visible"
+
+msgid "Desligada, a Ilha some quando não há música nem aviso."
+msgstr "When off, the Island hides when there is no music or notification."
+
+msgid "Mostrar avisos recentes na Ilha"
+msgstr "Show recent notifications in the Island"
+
+msgid "Mostra na Ilha os avisos mais recentes dos apps."
+msgstr "Shows the latest app notifications in the Island."
+
+msgid "Movimento"
+msgstr "Motion"
+
+msgid "Movimento ao passar o mouse"
+msgstr "Motion on hover"
+
+msgid "Nenhum"
+msgstr "None"
+
+msgid "Os ícones ficam do mesmo tamanho."
+msgstr "Icons keep their size."
+
+msgid "Crescer"
+msgstr "Grow"
+
+msgid "Só o ícone sob o cursor cresce; os vizinhos não se mexem."
+msgstr "Only the icon under the pointer grows; its neighbours stay put."
+
+msgid "Lente"
+msgstr "Lens"
+
+msgid "O ícone e os vizinhos crescem e se afastam para não se cobrirem."
+msgstr "The icon and its neighbours grow and move apart so they never overlap."
+
+msgid "Escolha Crescer ou Lente para ampliar os ícones."
+msgstr "Choose Grow or Lens to enlarge the icons."
+
+msgid "Ao abrir um app"
+msgstr "When an app opens"
+
+msgid "Com movimento reduzido, o ícone fica parado."
+msgstr "With reduced motion, the icon stays still."
+
+msgid "O que o ícone faz enquanto o app abre."
+msgstr "What the icon does while the app opens."
+
+msgid "Nenhuma"
+msgstr "None"
+
+msgid "Pulo"
+msgstr "Bounce"
+
+msgid "Pulso"
+msgstr "Pulse"
+
+msgid "Tremor"
+msgstr "Shake"
+
+msgid "Com movimento reduzido, o ícone não se mexe ao abrir aplicativos e a ampliação muda de tamanho na hora, sem transição."
+msgstr "With reduced motion, icons stay still when apps open and magnification changes size at once, without a transition."
+
+msgid "Folga da barra"
+msgstr "Bar padding"
+
+msgid "Espaço acima e abaixo dos ícones. Menos deixa a Dock fina; mais, encorpada."
+msgstr "Space above and below the icons. Less makes the Dock slim; more makes it fuller."
+
+msgid "Clique e roda"
+msgstr "Click and wheel"
+
+msgid "Roda sobre um app"
+msgstr "Wheel over an app"
+
+msgid "Num app com várias janelas abertas, a roda do mouse traz a próxima para a frente. Desligado, a roda não faz nada sobre os apps."
+msgstr "On an app with several open windows, the mouse wheel brings the next one to the front. Off, the wheel does nothing over apps."
+
+msgid "Prévia das janelas"
+msgstr "Window preview"
+
+msgid "Quanto tempo o cursor fica parado num app aberto até a prévia aparecer."
+msgstr "How long the pointer rests on an open app before the preview appears."
+
+msgid "Tempo até a prévia das janelas"
+msgstr "Time until the window preview"
+
+msgid "Rápida"
+msgstr "Quick"
+
+msgid "Normal"
+msgstr "Normal"
+
+msgid "Calma"
+msgstr "Relaxed"
+
+msgid "No fim da Dock"
+msgstr "At the end of the Dock"
+
+msgid "A Lixeira depois dos apps; o ícone mostra se ela tem itens. A mesma opção fica em Itens da Dock."
+msgstr "The Recycle Bin after the apps; its icon shows whether it has items. The same option is in Dock items."
+
+msgid "Botão de configurações na Dock"
+msgstr "Settings button on the Dock"
+
+msgid "Uma engrenagem depois da Lixeira que abre esta janela, sem precisar do botão direito."
+msgstr "A gear after the Recycle Bin that opens this window, without a right-click."

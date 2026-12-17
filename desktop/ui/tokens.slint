@@ -1,0 +1,96 @@
+// Semantic tokens (UI-SPEC §7.1). Components read only these; no hex outside this file.
+import { Palette } from "std-widgets.slint";
+import { Settings } from "settings.slint";
+
+export global Tokens {
+    // System scheme. Live binding until the window forces `Palette.color-scheme` for an explicit
+    // theme; then the window freezes it here (see ControlCenterWindow.sync-palette).
+    in-out property <bool> system-dark: Palette.color-scheme == ColorScheme.dark;
+    out property <bool> dark: Settings.theme == 0 ? true : Settings.theme == 1 ? false : system-dark;
+    out property <bool> reduce-motion: Settings.reduce-motion == 1;
+
+    out property <color> bg: dark ? #181818 : #FFFFFF;
+    out property <color> surface: dark ? #242424 : #F5F5F5;
+    out property <color> surface-elevated: dark ? #333333 : #EBEBEB;
+    out property <color> surface-hover: dark ? #2C2C2C : #EEEEEE;
+    out property <color> surface-pressed: dark ? #383838 : #E4E4E4;
+    out property <color> text-primary: dark ? #F5F5F5 : #191919;
+    out property <color> text-secondary: dark ? #A8A8A8 : #595959;
+    out property <color> text-disabled: dark ? #6E6E6E : #8C8C8C;
+    out property <color> text-on-accent: dark ? #0B0B0B : #FFFFFF;
+    out property <color> accent: dark ? #0088F5 : #0068C8;
+    out property <color> accent-hover: dark ? #33A1F7 : #005BB0;
+    out property <color> accent-pressed: dark ? #0080E8 : #004F99;
+    out property <color> focus-ring: dark ? #0088F5 : #0068C8;
+    out property <color> border-subtle: dark ? #3A3A3A : #DCDCDC;
+    out property <color> border-strong: dark ? #808080 : #757575;
+    out property <color> track-off: dark ? #333333 : #E0E0E0;
+    out property <color> scrim: dark ? #00000080 : #00000066;
+    out property <color> shadow: dark ? #0000003D : #0000001F;
+    // Warning banner (amber tint, used sparingly). Text on it stays `text-primary`.
+    out property <color> warning-bg: dark ? #3A2F14 : #FFF4D5;
+    out property <color> warning-border: dark ? #6B5420 : #E8C76A;
+    out property <color> warning-icon: dark ? #F2B84B : #8A5A00;
+    // Segmented control: recessed track, raised neutral thumb (blue stays for toggles/sliders).
+    out property <color> segment-track: dark ? bg : surface-elevated;
+    out property <color> segment-thumb: dark ? surface-elevated : bg;
+    // Segoe Fluent Icons ships with Windows 11 22H2+; Slint takes one family name, no fallback list.
+    out property <string> icon-font: "Segoe Fluent Icons";
+    out property <length> icon-nav: 16px;
+    out property <length> icon-slot: 20px;
+
+    // Dock tint seeds for the preview only (preset swatches, DESIGN §14).
+    out property <color> dock-default: dark ? #20242A : #E9EDF1;
+    out property <color> dock-graphite: #20242A;
+    out property <color> dock-silver: #D8DFE7;
+    out property <color> dock-blue: #0088F5;
+    out property <color> dock-highlight: #D8DFE7;
+
+    out property <length> space-1: 4px;
+    out property <length> space-2: 8px;
+    out property <length> space-3: 12px;
+    out property <length> space-4: 16px;
+    out property <length> space-5: 24px;
+    out property <length> radius-control: 8px;
+    out property <length> radius-group: 12px;
+    out property <length> radius-popover: 16px;
+    out property <length> control-h: 32px;
+    out property <length> row-h: 44px;
+    out property <length> row-h-tall: 58px; // row with a one-line description
+    out property <length> sidebar-item-h: 32px; // compact (Raycast density); 11 pages + sections fit 600 DIP
+    out property <length> sidebar-w: 212px;
+    out property <length> text-body: 14px;
+    out property <length> text-small: 12px;
+    out property <length> text-title-page: 22px;
+    out property <length> text-title-dialog: 18px;
+    out property <length> text-brand: 15px;
+    out property <length> brand-mark: 20px;
+    out property <length> text-tag: 11px;
+    out property <length> tag-h: 22px;
+    // About page
+    out property <length> hero-mark: 80px;
+    out property <length> about-slint-h: 120px;
+    // Icon-style previews (Ícones / Aparência option cards)
+    out property <length> preview-icon-l: 40px;
+    out property <length> preview-icon-m: 34px;
+    out property <length> preview-icon-s: 24px;
+    out property <length> preview-box: 72px;
+    out property <length> preview-tile-radius: 10px;
+    out property <length> radio-dot: 16px;
+    out property <length> radio-dot-inner: 6px;
+    out property <length> focus-offset: 4px;
+    // Theme cards: fixed swatches of each theme, independent of the current one.
+    out property <color> swatch-dark-bg: #181818;
+    out property <color> swatch-dark-surface: #333333;
+    out property <color> swatch-light-bg: #F5F5F5;
+    out property <color> swatch-light-surface: #FFFFFF;
+    out property <length> theme-card-w: 88px;
+    out property <length> theme-swatch-h: 44px;
+
+    out property <duration> motion-fast: reduce-motion ? 0ms : 120ms;
+    out property <duration> motion-normal: reduce-motion ? 0ms : 160ms;
+    out property <duration> motion-slow: reduce-motion ? 0ms : 200ms;
+
+    // Controls outside the open dialog cannot take focus while it is open.
+    out property <bool> modal-open: Settings.confirm-open || Settings.quit-confirm-open;
+}

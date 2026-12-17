@@ -1,0 +1,299 @@
+import { Tokens } from "../tokens.slint";
+import { Settings } from "../settings.slint";
+import { Slider, SettingsGroup, SettingsRow, SegmentedControl, InfoBanner, OptionCard } from "../components.slint";
+import { PageHeader } from "common.slint";
+
+// Decorative mini Dock: five tiles in a capsule with the pointer over the middle one, grown
+// like `animation/magnify.rs` (Lente: cosine falloff over 2.5 tiles; Crescer: only the middle
+// tile, in place). `mode`: 0 Nenhum, 1 Crescer, 2 Lente. Not exposed to assistive tech.
+component MiniDock inherits Rectangle {
+    in property <int> mode;
+    in property <float> gain;
+    private property <length> base: Tokens.preview-icon-s * 0.75;
+    private property <length> gap: Tokens.space-1;
+    private property <length> pad: Tokens.space-1;
+    private property <float> g: mode == 0 ? 0 : gain;
+    private property <length> s0: base * (1 + g);
+    private property <length> s1: mode == 2 ? base * (1 + g * (Math.cos(72deg) + 1) / 2) : base;
+    private property <length> s2: mode == 2 ? base * (1 + g * (Math.cos(144deg) + 1) / 2) : base;
+    // Lente spreads the row; Crescer keeps the rest slot and lets the tile overhang the gaps.
+    private property <length> slot: mode == 2 ? s0 : base;
+    private property <length> row-w: 2 * s2 + 2 * s1 + slot + 4 * gap;
+    private property <length> x0: (root.width - row-w) / 2;
+    private property <length> floor: root.height - Tokens.space-3;
+    height: Tokens.preview-box;
+    background: Tokens.bg;
+    border-radius: Tokens.radius-control;
+
+    Rectangle {
+        x: root.x0 - root.pad;
+        y: root.floor - root.base - root.pad;
+        width: root.row-w + 2 * root.pad;
+        height: root.base + 2 * root.pad;
+        border-radius: root.pad * 2;
+        background: Tokens.surface-elevated;
+        border-width: 1px;
+        border-color: Tokens.border-subtle;
+    }
+
+    Rectangle {
+        x: root.x0;
+        y: root.floor - self.height;
+        width: root.s2;
+        height: root.s2;
+        border-radius: self.width * 0.25;
+        background: Tokens.border-strong;
+    }
+
+    Rectangle {
+        x: root.x0 + root.s2 + root.gap;
+        y: root.floor - self.height;
+        width: root.s1;
+        height: root.s1;
+        border-radius: self.width * 0.25;
+        background: Tokens.border-strong;
+    }
+
+    Rectangle {
+        x: root.x0 + root.s2 + root.s1 + 2 * root.gap - (root.s0 - root.slot) / 2;
+        y: root.floor - self.height;
+        width: root.s0;
+        height: root.s0;
+        border-radius: self.width * 0.25;
+        background: Tokens.text-secondary;
+    }
+
+    Rectangle {
+        x: root.x0 + root.s2 + root.s1 + root.slot + 3 * root.gap;
+        y: root.floor - self.height;
+        width: root.s1;
+        height: root.s1;
+        border-radius: self.width * 0.25;
+        background: Tokens.border-strong;
+    }
+
+    Rectangle {
+        x: root.x0 + root.s2 + 2 * root.s1 + root.slot + 4 * root.gap;
+        y: root.floor - self.height;
+        width: root.s2;
+        height: root.s2;
+        border-radius: self.width * 0.25;
+        background: Tokens.border-strong;
+    }
+}
+
+// One "Movimento" choice; a radio button inside the page's radio group (role and focus come
+// from OptionCard). `index`: 0 Nenhum, 1 Crescer, 2 Lente.
+component MotionCard inherits OptionCard {
+    in property <int> index;
+    in property <int> current;
+    selected: root.current == root.index;
+    // Equal preferred width so the three cards share the row evenly.
+    preferred-width: 1px;
+    horizontal-stretch: 1;
+    VerticalLayout {
+        alignment: start;
+        padding: Tokens.space-3;
+        spacing: Tokens.space-2;
+        MiniDock {
+            mode: root.index;
+            gain: Settings.max-scale / 100 - 1;
+        }
+
+        HorizontalLayout {
+            spacing: Tokens.space-2;
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: Tokens.radio-dot;
+                    height: Tokens.radio-dot;
+                    border-radius: self.width / 2;
+                    border-width: root.selected ? 0px : 1px;
+                    border-color: Tokens.border-strong;
+                    background: root.selected ? Tokens.accent : transparent;
+                    if root.selected: Rectangle {
+                        width: Tokens.radio-dot-inner;
+                        height: Tokens.radio-dot-inner;
+                        border-radius: self.width / 2;
+                        background: Tokens.text-on-accent;
+                    }
+                }
+            }
+
+            Text {
+                text: root.label;
+                color: Tokens.text-primary;
+                font-size: Tokens.text-body;
+                font-weight: 600;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+        }
+
+        Text {
+            text: root.description;
+            color: Tokens.text-secondary;
+            font-size: Tokens.text-small;
+            wrap: word-wrap;
+        }
+    }
+}
+
+export component AnimationsPage inherits VerticalLayout {
+    // 0 Nenhum, 1 Crescer, 2 Lente (config: `magnification.enabled` + `style`).
+    private property <int> motion: !Settings.magnification ? 0 : Settings.magnify-style == 1 ? 1 : 2;
+    // 0 Nenhuma, 1 Pulo, 2 Pulso, 3 Tremor (config: `launch_bounce` + `launch_style`).
+    private property <int> launch-mode: Settings.bounce ? Settings.launch-style + 1 : 0;
+    // The segmented control assigns `selected` itself, which drops a binding; resync on outside changes.
+    changed launch-mode => {
+        launch.selected = self.launch-mode;
+    }
+    function pick-motion(i: int) {
+        if (i >= 0 && i <= 2 && i != root.motion) {
+            Settings.magnification = i != 0;
+            if (i != 0) {
+                Settings.magnify-style = i == 1 ? 1 : 0;
+            }
+            Settings.changed();
+        }
+    }
+    spacing: Tokens.space-5;
+    PageHeader {
+        title: @tr("Animações");
+        subtitle: @tr("Como a Dock reage ao cursor e à abertura de aplicativos.");
+    }
+
+    SettingsGroup {
+        title: @tr("Movimento");
+        Rectangle {
+            accessible-role: radio-group;
+            accessible-label: @tr("Movimento ao passar o mouse");
+            HorizontalLayout {
+                padding: Tokens.space-3;
+                spacing: Tokens.space-3;
+                none := MotionCard {
+                    index: 0;
+                    current: root.motion;
+                    label: @tr("Nenhum");
+                    description: @tr("Os ícones ficam do mesmo tamanho.");
+                    chosen => {
+                        root.pick-motion(0);
+                    }
+                    step(d) => {
+                        root.pick-motion(d > 0 ? 1 : 2);
+                        if (d > 0) {
+                            grow.grab-focus();
+                        } else {
+                            lens.grab-focus();
+                        }
+                    }
+                }
+
+                grow := MotionCard {
+                    index: 1;
+                    current: root.motion;
+                    label: @tr("Crescer");
+                    description: @tr("Só o ícone sob o cursor cresce; os vizinhos não se mexem.");
+                    chosen => {
+                        root.pick-motion(1);
+                    }
+                    step(d) => {
+                        root.pick-motion(d > 0 ? 2 : 0);
+                        if (d > 0) {
+                            lens.grab-focus();
+                        } else {
+                            none.grab-focus();
+                        }
+                    }
+                }
+
+                lens := MotionCard {
+                    index: 2;
+                    current: root.motion;
+                    label: @tr("Lente");
+                    description: @tr("O ícone e os vizinhos crescem e se afastam para não se cobrirem.");
+                    chosen => {
+                        root.pick-motion(2);
+                    }
+                    step(d) => {
+                        root.pick-motion(d > 0 ? 0 : 1);
+                        if (d > 0) {
+                            none.grab-focus();
+                        } else {
+                            grow.grab-focus();
+                        }
+                    }
+                }
+            }
+        }
+
+        SettingsRow {
+            icon: "\u{E8A3}";
+            title: @tr("Escala máxima");
+            description: root.motion == 0 ? @tr("Escolha Crescer ou Lente para ampliar os ícones.") : @tr("Tamanho do ícone sob o cursor.");
+            disabled: root.motion == 0;
+            Slider {
+                label: @tr("Escala máxima");
+                minimum: 100;
+                maximum: 200;
+                step: 5;
+                value <=> Settings.max-scale;
+                value-text: "\{Math.round(self.value)}%";
+                enabled: root.motion != 0;
+                edited => {
+                    Settings.changed();
+                }
+            }
+        }
+    }
+
+    SettingsGroup {
+        title: @tr("Aplicativos");
+        SettingsRow {
+            first: true;
+            icon: "\u{E768}";
+            title: @tr("Ao abrir um app");
+            description: Settings.reduce-motion == 1 ? @tr("Com movimento reduzido, o ícone fica parado.") : @tr("O que o ícone faz enquanto o app abre.");
+            disabled: Settings.reduce-motion == 1;
+            launch := SegmentedControl {
+                label: @tr("Ao abrir um app");
+                options: [@tr("Nenhuma"), @tr("Pulo"), @tr("Pulso"), @tr("Tremor")];
+                selected: root.launch-mode;
+                enabled: Settings.reduce-motion != 1;
+                selected-changed(i) => {
+                    Settings.bounce = i != 0;
+                    if (i != 0) {
+                        Settings.launch-style = i - 1;
+                    }
+                    Settings.changed();
+                }
+            }
+        }
+    }
+
+    VerticalLayout {
+        spacing: Tokens.space-3;
+        SettingsGroup {
+            title: @tr("Acessibilidade");
+            SettingsRow {
+                first: true;
+                icon: "\u{E776}";
+                title: @tr("Reduzir movimento");
+                description: @tr("Sistema segue a opção Efeitos de animação do Windows.");
+                SegmentedControl {
+                    label: @tr("Reduzir movimento");
+                    options: [@tr("Sistema"), @tr("Ligada"), @tr("Desligada")];
+                    selected <=> Settings.reduce-motion;
+                    selected-changed => {
+                        Settings.changed();
+                    }
+                }
+            }
+        }
+
+        InfoBanner {
+            kind: 0;
+            text: @tr("Com movimento reduzido, o ícone não se mexe ao abrir aplicativos e a ampliação muda de tamanho na hora, sem transição.");
+        }
+    }
+}

@@ -1,0 +1,119 @@
+import { Tokens } from "../tokens.slint";
+import { Settings } from "../settings.slint";
+import { Button, Toggle, SettingsGroup, SettingsRow, SegmentedControl, InfoBanner } from "../components.slint";
+import { PageHeader } from "common.slint";
+
+export component GeneralPage inherits VerticalLayout {
+    spacing: Tokens.space-5;
+    PageHeader {
+        title: @tr("Geral");
+        subtitle: @tr("Como o WinMcDock inicia, fala com você e cuida dos seus dados.");
+    }
+
+    SettingsGroup {
+        title: @tr("Inicialização");
+        SettingsRow {
+            first: true;
+            icon: "\u{E7E8}";
+            title: @tr("Iniciar com o sistema");
+            description: @tr("Abre a Dock quando você entra no Windows. Sem privilégios de administrador.");
+            Toggle {
+                label: @tr("Iniciar com o sistema");
+                checked <=> Settings.autostart;
+                toggled => {
+                    Settings.changed();
+                }
+            }
+        }
+    }
+
+    SettingsGroup {
+        title: @tr("Idioma");
+        SettingsRow {
+            first: true;
+            icon: "\u{E774}";
+            title: @tr("Idioma da interface");
+            description: @tr("“Sistema” segue o idioma do Windows. A troca vale na hora.");
+            SegmentedControl {
+                label: @tr("Idioma da interface");
+                options: [@tr("Sistema"), @tr("Português (Brasil)"), @tr("English")];
+                selected <=> Settings.language;
+                selected-changed => {
+                    Settings.changed();
+                }
+            }
+        }
+    }
+
+    SettingsGroup {
+        title: @tr("Privacidade");
+        SettingsRow {
+            first: true;
+            icon: "\u{E72E}";
+            title: @tr("Tudo fica neste computador");
+            description: @tr("Sem conta e sem telemetria: nenhum dado sai deste computador.");
+        }
+
+        SettingsRow {
+            icon: "\u{E8B7}";
+            title: @tr("Pasta de configurações");
+            description: @tr("Onde fica o arquivo com as suas preferências.");
+            Button {
+                text: @tr("Abrir");
+                a11y-label: @tr("Abrir a pasta de configurações");
+                clicked => {
+                    Settings.open-target(0);
+                }
+            }
+        }
+
+        SettingsRow {
+            icon: "\u{E9F9}";
+            title: @tr("Pasta de registros");
+            description: @tr("Registros técnicos para relatar um problema. Não contêm dados pessoais.");
+            Button {
+                text: @tr("Abrir");
+                a11y-label: @tr("Abrir a pasta de registros");
+                clicked => {
+                    Settings.open-target(1);
+                }
+            }
+        }
+    }
+
+    SettingsGroup {
+        title: @tr("Restaurar");
+        VerticalLayout {
+            padding: Tokens.space-3;
+            InfoBanner {
+                kind: 0;
+                text: @tr("Volta aparência, layout, ícones, animações, idioma e itens do sistema ao padrão. Os apps fixados na Dock são mantidos.");
+            }
+        }
+
+        SettingsRow {
+            icon: "\u{E7E8}";
+            disabled: !Settings.autostart;
+            title: @tr("Também desligar “Iniciar com o sistema”");
+            description: Settings.autostart ? @tr("Sem marcar, a Dock continua abrindo com o Windows.") : @tr("Já está desligado.");
+            Toggle {
+                label: @tr("Também desligar “Iniciar com o sistema”");
+                enabled: Settings.autostart;
+                checked <=> Settings.restore-autostart;
+            }
+        }
+
+        SettingsRow {
+            icon: "\u{E777}";
+            title: @tr("Restaurar configurações padrão");
+            description: @tr("Pede confirmação antes de aplicar.");
+            Button {
+                text: @tr("Restaurar…");
+                a11y-label: @tr("Restaurar configurações padrão");
+                clicked => {
+                    Settings.confirm-open = true;
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,561 @@
+// Control Center window: sidebar + pages + fixed Dock preview. Only the Dock has glass;
+// everything here is opaque (UI-SPEC §7).
+import { Palette } from "std-widgets.slint";
+import { Tokens } from "tokens.slint";
+import { Settings, SearchEntry, PinnedItem, CatalogItem, MonitorItem, PerfNumbers } from "settings.slint";
+import { Button, Toggle, Slider, Select, SearchField, SidebarItem, SettingsGroup, SettingsRow, ColorPicker, ThemeSelector, DockPreview, ConfirmDialog } from "components.slint";
+
+import { PageTitle, PageHeader } from "pages/common.slint";
+import { GeneralPage } from "pages/general.slint";
+import { AppearancePage } from "pages/appearance.slint";
+import { LayoutPage } from "pages/layout.slint";
+import { IconsPage } from "pages/icons.slint";
+import { AnimationsPage } from "pages/animations.slint";
+import { SystemPage } from "pages/system.slint";
+import { AboutPage } from "pages/about.slint";
+import { ItemsPage } from "pages/items.slint";
+import { MediaPage } from "pages/future.slint";
+import { MonitorsPage } from "pages/monitors.slint";
+import { PerformancePage } from "pages/performance.slint";
+import { WindowsPage } from "pages/windows.slint";
+
+export { Settings, SearchEntry, PinnedItem, CatalogItem, MonitorItem, PerfNumbers }
+
+struct NavSection {
+    title: string,
+    pages: [int],
+}
+
+// One search hit: page icon, setting title, page name, chevron. Activates like a link.
+component SearchResultRow inherits Rectangle {
+    in property <string> icon;
+    in property <string> title;
+    in property <string> page-name;
+    in property <bool> first;
+    callback activated();
+    height: Tokens.row-h;
+    background: ta.pressed ? Tokens.surface-pressed : ta.has-hover ? Tokens.surface-hover : transparent;
+    animate background { duration: Tokens.motion-fast; }
+    fs := FocusScope {
+        enabled: !Tokens.modal-open;
+        accessible-role: list-item;
+        accessible-label: "\{root.title} · \{root.page-name}";
+        accessible-item-selectable: false;
+        accessible-action-default => {
+            root.activated();
+        }
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                root.activated();
+                return accept;
+            }
+            reject
+        }
+    }
+
+    if !root.first: Rectangle {
+        y: 0px;
+        x: Tokens.space-4 + Tokens.icon-slot + Tokens.space-3;
+        width: parent.width - self.x;
+        height: 1px;
+        background: Tokens.border-subtle;
+    }
+
+    HorizontalLayout {
+        padding-left: Tokens.space-4;
+        padding-right: Tokens.space-4;
+        spacing: Tokens.space-3;
+        Text {
+            width: Tokens.icon-slot;
+            text: root.icon;
+            font-family: Tokens.icon-font;
+            font-size: Tokens.icon-nav;
+            color: Tokens.text-secondary;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+
+        Text {
+            horizontal-stretch: 1;
+            text: root.title;
+            color: Tokens.text-primary;
+            font-size: Tokens.text-body;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: none;
+        }
+
+        Text {
+            text: root.page-name;
+            color: Tokens.text-secondary;
+            font-size: Tokens.text-small;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+
+        Path {
+            width: 6px;
+            height: 10px;
+            y: (parent.height - self.height) / 2;
+            viewbox-width: 6;
+            viewbox-height: 10;
+            commands: "M 1 1 L 5 5 L 1 9";
+            stroke: Tokens.text-secondary;
+            stroke-width: 1.5px;
+        }
+    }
+
+    ta := TouchArea {
+        enabled: !Tokens.modal-open;
+        clicked => {
+            fs.focus();
+            root.activated();
+        }
+    }
+
+    // Inset so the ring is not clipped by the rounded card.
+    Rectangle {
+        x: 2px;
+        y: 2px;
+        width: parent.width - 4px;
+        height: parent.height - 4px;
+        border-radius: Tokens.radius-control;
+        border-width: fs.has-focus ? 2px : 0px;
+        border-color: Tokens.focus-ring;
+    }
+}
+
+export component ControlCenterWindow inherits Window {
+    // Indices follow `PAGE_IDS` in control_center.rs.
+    out property <[string]> page-names: [@tr("Geral"), @tr("Aparência"), @tr("Layout"), @tr("Ícones"), @tr("Animações"), @tr("Janelas"), @tr("Multimídia"), @tr("Sistema"), @tr("Monitores"), @tr("Desempenho"), @tr("Sobre e atualizações"), @tr("Itens da Dock")];
+    // Segoe Fluent Icons glyph per page index.
+    out property <[string]> page-icons: ["\u{E713}", "\u{E790}", "\u{E8A9}", "\u{E71D}", "\u{E916}", "\u{E737}", "\u{E8D6}", "\u{E770}", "\u{E7F4}", "\u{E9D9}", "\u{E946}", "\u{E718}"];
+    // "Em breve" tag per page index; no page is a preview today.
+    out property <[bool]> page-planned: [false, false, false, false, false, false, false, false, false, false, false, false];
+    // Visual order and grouping only; `Settings.page` keeps the `PAGE_IDS` index.
+    out property <[NavSection]> nav: [
+        { title: @tr("Dock"), pages: [11, 1, 2, 3, 4] },
+        { title: @tr("Sistema"), pages: [0, 7, 5, 6, 8, 9] },
+        { title: @tr("Sobre"), pages: [10] },
+    ];
+    // Row and group titles as the pages show them, in page order; keep in sync when a title changes.
+    // Search is a substring match, so a group title already inside a row title ("Idioma") is left out.
+    out property <[SearchEntry]> search-entries: [
+        { title: @tr("Iniciar com o sistema"), page: 0 },
+        { title: @tr("Idioma da interface"), page: 0 },
+        { title: @tr("Privacidade"), page: 0 },
+        { title: @tr("Tudo fica neste computador"), page: 0 },
+        { title: @tr("Restaurar configurações padrão"), page: 0 },
+        { title: @tr("Inicialização"), page: 0 },
+        { title: @tr("Pasta de configurações"), page: 0 },
+        { title: @tr("Pasta de registros"), page: 0 },
+        { title: @tr("Tema"), page: 1 },
+        { title: @tr("Material"), page: 1 },
+        { title: @tr("Estilo"), page: 1 },
+        { title: @tr("Cor do fundo"), page: 1 },
+        { title: @tr("Opacidade"), page: 1 },
+        { title: @tr("Formato dos cantos"), page: 1 },
+        { title: @tr("Raio dos cantos"), page: 1 },
+        { title: @tr("Cantos"), page: 1 },
+        { title: @tr("Tamanho dos ícones"), page: 2 },
+        { title: @tr("Espaçamento"), page: 2 },
+        { title: @tr("Posição"), page: 2 },
+        { title: @tr("Borda"), page: 2 },
+        { title: @tr("Margem inferior"), page: 2 },
+        { title: @tr("Geometria"), page: 2 },
+        { title: @tr("Folga da barra"), page: 2 },
+        { title: @tr("Estilo dos ícones"), page: 3 },
+        { title: "Native", page: 3 },
+        { title: "Rounded", page: 3 },
+        { title: @tr("Como os ícones são preparados"), page: 3 },
+        { title: @tr("Vêm do próprio aplicativo"), page: 3 },
+        { title: @tr("Ajustados a uma grade comum"), page: 3 },
+        { title: @tr("Guardados neste PC"), page: 3 },
+        { title: @tr("Movimento"), page: 4 },
+        { title: @tr("Lente"), page: 4 },
+        { title: @tr("Crescer"), page: 4 },
+        { title: @tr("Escala máxima"), page: 4 },
+        { title: @tr("Ao abrir um app"), page: 4 },
+        { title: @tr("Reduzir movimento"), page: 4 },
+        { title: @tr("Aplicativos"), page: 4 },
+        { title: @tr("Acessibilidade"), page: 4 },
+        { title: @tr("Clique no app aberto minimiza a janela"), page: 5 },
+        { title: @tr("Roda sobre um app"), page: 5 },
+        { title: @tr("No fim da Dock"), page: 5 },
+        { title: @tr("Botão de configurações na Dock"), page: 5 },
+        { title: @tr("Mostrar apps abertos que não estão fixados"), page: 5 },
+        { title: @tr("Separador entre fixados e abertos"), page: 5 },
+        { title: @tr("Indicador de app aberto"), page: 5 },
+        { title: @tr("Prévia das janelas ao passar o mouse"), page: 5 },
+        { title: @tr("Prévia das janelas"), page: 5 },
+        { title: @tr("Mostrar a Visão de Tarefas na Dock"), page: 5 },
+        { title: @tr("Multimídia"), page: 6 },
+        { title: @tr("Controles de mídia"), page: 6 },
+        { title: @tr("Capa e título"), page: 6 },
+        { title: @tr("Vários players ao mesmo tempo"), page: 6 },
+        { title: @tr("Microfone"), page: 6 },
+        { title: @tr("Dispositivo de saída"), page: 6 },
+        { title: @tr("Mídia em reprodução"), page: 6 },
+        { title: @tr("Áudio"), page: 6 },
+        { title: @tr("Ilha"), page: 6 },
+        { title: @tr("Mostrar a Ilha no topo da tela"), page: 6 },
+        { title: @tr("Mostrar o que está tocando"), page: 6 },
+        { title: @tr("Ilha sempre visível"), page: 6 },
+        { title: @tr("Mostrar avisos recentes na Ilha"), page: 6 },
+        { title: @tr("Mostrar a Dock"), page: 7 },
+        { title: @tr("Botão Mostrar área de trabalho"), page: 7 },
+        { title: @tr("Indicadores de execução"), page: 7 },
+        { title: @tr("Recursos detectados neste sistema"), page: 7 },
+        { title: @tr("Controles"), page: 7 },
+        { title: @tr("Monitores"), page: 8 },
+        { title: @tr("Mostrar a Dock em"), page: 8 },
+        { title: @tr("Monitor principal"), page: 8 },
+        { title: @tr("Todos os monitores"), page: 8 },
+        { title: @tr("Dock em cada monitor"), page: 8 },
+        { title: @tr("Desempenho"), page: 9 },
+        { title: @tr("Agora"), page: 9 },
+        { title: @tr("Processador"), page: 9 },
+        { title: @tr("Memória em uso"), page: 9 },
+        { title: @tr("Memória privada"), page: 9 },
+        { title: @tr("Threads"), page: 9 },
+        { title: @tr("Handles"), page: 9 },
+        { title: @tr("Economia"), page: 9 },
+        { title: @tr("Modo economia"), page: 9 },
+        { title: @tr("Versão"), page: 10 },
+        { title: @tr("Licença MIT"), page: 10 },
+        { title: @tr("Sem telemetria"), page: 10 },
+        { title: @tr("Dados só neste PC"), page: 10 },
+        { title: @tr("Código aberto"), page: 10 },
+        { title: @tr("Verificar atualizações"), page: 10 },
+        { title: @tr("Créditos"), page: 10 },
+        { title: @tr("Princípios"), page: 10 },
+        { title: @tr("Atualizações"), page: 10 },
+        { title: @tr("Verificar ao abrir"), page: 10 },
+        { title: @tr("Repositório no GitHub"), page: 10 },
+        { title: @tr("Relatar um problema"), page: 10 },
+        { title: @tr("Itens da Dock"), page: 11 },
+        { title: @tr("Apps fixados"), page: 11 },
+        { title: @tr("Adicionar à Dock"), page: 11 },
+        { title: @tr("Importar da barra do Windows"), page: 11 },
+        { title: @tr("Itens do sistema"), page: 11 },
+        { title: @tr("Iniciar"), page: 11 },
+        { title: @tr("Pesquisar"), page: 11 },
+        { title: @tr("Visão de tarefas"), page: 11 },
+        { title: @tr("Lixeira"), page: 11 },
+    ];
+    // Keeps std widgets (AboutSlint) on our theme. An explicit theme forces `Palette.color-scheme`;
+    // the system scheme is frozen into `Tokens.system-dark` first, since forcing breaks its binding.
+    // shortcut: after a forced theme, "Sistema" won't follow a live OS switch until the window reopens.
+    private property <bool> palette-forced;
+    function sync-palette() {
+        if (Settings.theme == 2) {
+            if (root.palette-forced) {
+                Palette.color-scheme = ColorScheme.unknown;
+            }
+        } else {
+            if (!root.palette-forced) {
+                Tokens.system-dark = Palette.color-scheme == ColorScheme.dark;
+                root.palette-forced = true;
+            }
+            Palette.color-scheme = Settings.theme == 0 ? ColorScheme.dark : ColorScheme.light;
+        }
+    }
+    private property <int> theme-choice: Settings.theme;
+    changed theme-choice => {
+        root.sync-palette();
+    }
+    init => {
+        root.sync-palette();
+    }
+    function go(page: int) {
+        Settings.page = page;
+        Settings.search-text = "";
+        Settings.search-results = [];
+    }
+    // Every page opens at its top, whoever changed the page (sidebar, search, tray).
+    private property <int> shown-page: Settings.page;
+    changed shown-page => {
+        flick.content-y = 0;
+    }
+    title: @tr("WinMcDock — Centro de Controle");
+    icon: @image-url("../assets/brand/icon-256.png");
+    preferred-width: 820px;
+    preferred-height: 600px;
+    min-width: 640px;
+    min-height: 480px;
+    background: Tokens.bg;
+    default-font-family: "Segoe UI Variable";
+    default-font-size: Tokens.text-body;
+
+    HorizontalLayout {
+        Rectangle {
+            width: Tokens.sidebar-w;
+            background: Tokens.surface;
+            accessible-role: navigation;
+            accessible-label: @tr("Seções");
+            VerticalLayout {
+                padding: Tokens.space-2;
+                padding-top: Tokens.space-3;
+                spacing: Tokens.space-2;
+                HorizontalLayout {
+                    height: Tokens.control-h - Tokens.space-1;
+                    padding-left: Tokens.space-2;
+                    spacing: Tokens.space-2;
+                    VerticalLayout {
+                        alignment: center;
+                        Image {
+                            width: Tokens.brand-mark;
+                            height: Tokens.brand-mark;
+                            source: @image-url("../assets/brand/icon-256.png");
+                            image-rendering: smooth;
+                            accessible-role: none;
+                        }
+                    }
+
+                    Text {
+                        text: "WinMcDock";
+                        color: Tokens.text-primary;
+                        font-size: Tokens.text-brand;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                    }
+                }
+
+                SearchField {
+                    placeholder: @tr("Pesquisar configurações");
+                    text <=> Settings.search-text;
+                    edited(t) => {
+                        Settings.search-edited(t);
+                    }
+                }
+
+                Flickable {
+                    vertical-stretch: 1;
+                    accessible-role: list;
+                    accessible-label: @tr("Páginas de configuração");
+                    VerticalLayout {
+                        alignment: start;
+                        padding: 3px;
+                        padding-top: 0px;
+                        for section[si] in root.nav: VerticalLayout {
+                            padding-top: si == 0 ? 0px : Tokens.space-2;
+                            spacing: 2px;
+                            HorizontalLayout {
+                                padding-left: Tokens.space-3;
+                                Text {
+                                    height: Tokens.sidebar-item-h - Tokens.space-2;
+                                    text: section.title;
+                                    color: Tokens.text-secondary;
+                                    font-size: Tokens.text-small;
+                                    font-weight: 600;
+                                    vertical-alignment: bottom;
+                                    accessible-role: none;
+                                }
+                            }
+
+                            for p in section.pages: SidebarItem {
+                                text: root.page-names[p];
+                                icon: root.page-icons[p];
+                                tag: root.page-planned[p] ? @tr("Em breve") : "";
+                                active: Settings.search-text == "" && Settings.page == p;
+                                activated => {
+                                    root.go(p);
+                                }
+                            }
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    padding-left: Tokens.space-3;
+                    padding-right: Tokens.space-3;
+                    padding-bottom: Tokens.space-1;
+                    Text {
+                        text: @tr("Seus ajustes ficam só neste PC · v{}", Settings.version);
+                        color: Tokens.text-secondary;
+                        font-size: Tokens.text-small;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+
+            Rectangle {
+                x: parent.width - 1px;
+                width: 1px;
+                background: Tokens.border-subtle;
+            }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            Rectangle {
+                vertical-stretch: 1;
+                accessible-role: main;
+                flick := Flickable {
+                    VerticalLayout {
+                        // Pages keep their natural height: no stretched gaps between groups.
+                        alignment: start;
+                        padding: Tokens.space-5;
+                        padding-right: Tokens.space-5 + Tokens.space-1;
+                        if Settings.search-text != "": VerticalLayout {
+                            spacing: Tokens.space-5;
+                            PageHeader {
+                                title: @tr("Resultados da pesquisa");
+                                subtitle: Settings.search-results.length == 0 ? @tr("Nada encontrado para “{}”.", Settings.search-text) : @tr("{n} ajuste encontrado" | "{n} ajustes encontrados" % Settings.search-results.length);
+                            }
+
+                            if Settings.search-results.length == 0: Rectangle {
+                                background: Tokens.surface;
+                                border-radius: Tokens.radius-group;
+                                height: 132px;
+                                VerticalLayout {
+                                    alignment: center;
+                                    spacing: Tokens.space-2;
+                                    Text {
+                                        text: "\u{E721}";
+                                        font-family: Tokens.icon-font;
+                                        font-size: Tokens.text-title-page;
+                                        color: Tokens.text-secondary;
+                                        horizontal-alignment: center;
+                                        accessible-role: none;
+                                    }
+
+                                    Text {
+                                        text: @tr("Nenhum ajuste corresponde à pesquisa");
+                                        color: Tokens.text-primary;
+                                        font-size: Tokens.text-body;
+                                        font-weight: 600;
+                                        horizontal-alignment: center;
+                                    }
+
+                                    Text {
+                                        text: @tr("Tente outra palavra, como “tema” ou “ícones”.");
+                                        color: Tokens.text-secondary;
+                                        font-size: Tokens.text-small;
+                                        horizontal-alignment: center;
+                                    }
+                                }
+                            }
+
+                            if Settings.search-results.length > 0: Rectangle {
+                                background: Tokens.surface;
+                                border-radius: Tokens.radius-group;
+                                clip: true;
+                                accessible-role: list;
+                                accessible-label: @tr("Resultados da pesquisa");
+                                VerticalLayout {
+                                    for r[i] in Settings.search-results: SearchResultRow {
+                                        first: i == 0;
+                                        icon: root.page-icons[r.page];
+                                        title: r.title;
+                                        page-name: root.page-names[r.page];
+                                        activated => {
+                                            root.go(r.page);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if Settings.search-text == "" && Settings.page == 0: GeneralPage { }
+                        if Settings.search-text == "" && Settings.page == 1: AppearancePage { }
+                        if Settings.search-text == "" && Settings.page == 2: LayoutPage { }
+                        if Settings.search-text == "" && Settings.page == 3: IconsPage { }
+                        if Settings.search-text == "" && Settings.page == 4: AnimationsPage { }
+                        if Settings.search-text == "" && Settings.page == 5: WindowsPage { }
+                        if Settings.search-text == "" && Settings.page == 6: MediaPage { }
+                        if Settings.search-text == "" && Settings.page == 7: SystemPage { }
+                        if Settings.search-text == "" && Settings.page == 8: MonitorsPage { }
+                        if Settings.search-text == "" && Settings.page == 9: PerformancePage { }
+                        if Settings.search-text == "" && Settings.page == 10: AboutPage { }
+                        if Settings.search-text == "" && Settings.page == 11: ItemsPage { }
+                    }
+                }
+
+                // Scroll position hint; wheel and touch drag scroll the page.
+                if flick.content-height > flick.height + 1px: Rectangle {
+                    x: parent.width - 7px;
+                    width: 4px;
+                    border-radius: 2px;
+                    background: Tokens.border-strong;
+                    opacity: 0.6;
+                    height: max(24px, (parent.height - 8px) * flick.height / flick.content-height);
+                    y: 4px + (parent.height - 8px - self.height) * (-flick.content-y) / max(1px, flick.content-height - flick.height);
+                }
+            }
+
+            // Calm preview strip: the Dock sits on a recessed plate, like a slice of the desktop.
+            Rectangle {
+                vertical-stretch: 0;
+                background: Tokens.surface;
+                accessible-role: region;
+                accessible-label: @tr("Pré-visualização da Dock");
+                VerticalLayout {
+                    // Label stays anchored to the plate even if the strip gets extra height.
+                    alignment: end;
+                    padding-left: Tokens.space-5;
+                    padding-right: Tokens.space-5;
+                    padding-top: Tokens.space-2;
+                    padding-bottom: Tokens.space-3;
+                    spacing: Tokens.space-2;
+                    Text {
+                        text: @tr("Pré-visualização da Dock");
+                        color: Tokens.text-secondary;
+                        font-size: Tokens.text-small;
+                        font-weight: 600;
+                        accessible-role: none;
+                    }
+
+                    Rectangle {
+                        background: Tokens.bg;
+                        border-radius: Tokens.radius-group;
+                        border-width: 1px;
+                        border-color: Tokens.border-subtle;
+                        clip: true;
+                        height: dock-preview.height;
+                        dock-preview := DockPreview { }
+                    }
+                }
+
+                Rectangle {
+                    y: 0px;
+                    height: 1px;
+                    background: Tokens.border-subtle;
+                }
+            }
+        }
+    }
+
+    if Settings.quit-confirm-open: ConfirmDialog {
+        width: root.width;
+        height: root.height;
+        title: @tr("Desligar a WinMcDock?");
+        body: @tr("A WinMcDock será fechada e a barra do Windows volta. Para abrir de novo, use o menu Iniciar.");
+        confirm-text: @tr("Desligar");
+        cancel-text: @tr("Cancelar");
+        cancelled => {
+            Settings.quit-confirm-open = false;
+        }
+        confirmed => {
+            Settings.quit-confirm-open = false;
+            Settings.quit-app();
+        }
+    }
+
+    if Settings.confirm-open: ConfirmDialog {
+        width: root.width;
+        height: root.height;
+        title: @tr("Restaurar configurações?");
+        body: Settings.restore-autostart && Settings.autostart ? @tr("As preferências voltam ao padrão e a Dock deixa de abrir com o Windows. Os apps fixados são mantidos.") : @tr("As preferências voltam ao padrão. Os apps fixados e o início com o Windows são mantidos.");
+        confirm-text: @tr("Restaurar");
+        cancel-text: @tr("Cancelar");
+        cancelled => {
+            Settings.confirm-open = false;
+        }
+        confirmed => {
+            Settings.confirm-open = false;
+            Settings.restore-defaults();
+            Settings.restore-autostart = false;
+        }
+    }
+}
