@@ -103,6 +103,8 @@ pub fn apply(
                                 match ev {
                                     PrimaryBarEvent::Reserved(r) => s.reserved = Some(r),
                                     PrimaryBarEvent::Extras(rects) => s.extra_reserved = rects,
+                                    // `on_change` below re-checks which monitors are full screen.
+                                    PrimaryBarEvent::FullScreen => {}
                                     PrimaryBarEvent::Failed => {
                                         s.reserved = None;
                                         s.extra_reserved.clear();
@@ -237,5 +239,24 @@ mod tests {
         );
         // No strip on this monitor: its work area (native taskbar there).
         assert_eq!(anchor_in(&second, [primary_strip].iter()), second.work_area);
+    }
+
+    fn must_not_change() {
+        panic!("nothing was running: no anchor may change");
+    }
+
+    /// Off paths with nothing hidden (option off, quit, repeated quit) never touch the
+    /// taskbar; `--restore-taskbar` without a state file reports success.
+    #[test]
+    fn off_paths_without_a_running_bar_are_noops() {
+        let dir = std::env::temp_dir().join(format!("winmcdock-pb-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        apply(false, Some(&dir), 80, Vec::new(), must_not_change);
+        shutdown();
+        shutdown();
+        assert_eq!(restore_cli(Some(&dir)), 0);
+        assert_eq!(restore_cli(None), 1);
+        assert!(!state_file(&dir).exists());
+        let _ = std::fs::remove_dir(&dir);
     }
 }

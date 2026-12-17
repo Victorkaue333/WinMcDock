@@ -3,18 +3,69 @@
 //! The process is Per-Monitor V2 via its manifest, so rects are physical pixels and
 //! `GetDpiForMonitor` reports the real effective DPI.
 
-use windows::Win32::Foundation::{LPARAM, RECT};
+use windows::Win32::Foundation::{HWND, LPARAM, RECT};
 use windows::Win32::Graphics::Gdi::{
     DISPLAY_DEVICEW, EnumDisplayDevicesW, EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR,
     MONITORINFO, MONITORINFOEXW,
 };
+use windows::Win32::System::Threading::GetCurrentProcessId;
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
+use windows::Win32::UI::WindowsAndMessaging::{
+    GWL_STYLE, GetForegroundWindow, GetShellWindow, GetWindowLongPtrW, GetWindowRect,
+    GetWindowThreadProcessId, IsIconic, IsWindowVisible, IsZoomed, WS_CAPTION,
+};
 use windows::core::{BOOL, PCWSTR};
 
 use super::WindowsPlatform;
 use crate::platform::{
     DisplayProvider, MonitorId, MonitorInfo, PhysicalRect, PlatformError, PlatformResult,
 };
+
+/// A top-level window that could own a monitor in full screen: another process's, visible,
+/// not minimized, not from the shell process (desktop, taskbar, Task View).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WindowProbe {
+    pub hwnd: isize,
+    pub rect: PhysicalRect,
+    /// Maximized with a title bar: an ordinary maximized window, never full screen.
+    pub framed_maximized: bool,
+}
+
+/// The foreground window, if it is a [`WindowProbe`] candidate.
+pub fn foreground_probe() -> Option<WindowProbe> {
+    // SAFETY: no arguments; a null handle is handled by `probe_window`.
+    probe_window(unsafe { GetForegroundWindow() }.0 as isize)
+}
+
+/// `None` when `hwnd` is gone, hidden, minimized, ours, or the shell's.
+pub fn probe_window(hwnd: isize) -> Option<WindowProbe> {
+    let h = HWND(hwnd as *mut core::ffi::c_void);
+    if h.is_invalid() {
+        return None;
+    }
+    // SAFETY: plain queries on a window handle; a stale handle only makes them fail.
+    unsafe {
+        if !IsWindowVisible(h).as_bool() || IsIconic(h).as_bool() {
+            return None;
+        }
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(h, Some(&mut pid));
+        // The shell process also hosts Task View and Alt+Tab, which cover the monitor.
+        let mut shell_pid = 0u32;
+        GetWindowThreadProcessId(GetShellWindow(), Some(&mut shell_pid));
+        if pid == 0 || pid == GetCurrentProcessId() || pid == shell_pid {
+            return None;
+        }
+        let mut r = RECT::default();
+        GetWindowRect(h, &mut r).ok()?;
+        let style = GetWindowLongPtrW(h, GWL_STYLE) as u32;
+        Some(WindowProbe {
+            hwnd,
+            rect: to_rect(r),
+            framed_maximized: IsZoomed(h).as_bool() && style & WS_CAPTION.0 == WS_CAPTION.0,
+        })
+    }
+}
 
 /// `MONITORINFOF_PRIMARY`.
 const PRIMARY_FLAG: u32 = 1;
@@ -196,6 +247,7 @@ mod tests {
             println!("monitor {m:?} scale {}", m.scale());
         }
         println!("names {:?}", monitor_names().unwrap());
+        println!("foreground {:?}", foreground_probe());
         assert!(ms.iter().filter(|m| m.is_primary).count() == 1);
     }
 }

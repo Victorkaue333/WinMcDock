@@ -43,6 +43,8 @@ pub enum PrimaryBarEvent {
     Extras(Vec<PhysicalRect>),
     /// Could not hide or reserve; everything was restored. The Dock goes back to `rcWork`.
     Failed,
+    /// `ABN_FULLSCREENAPP` on one of the strips: a full-screen app opened or closed.
+    FullScreen,
 }
 
 /// Running "barra principal" mode. Dropping it restores and waits (exit path); use
@@ -335,14 +337,16 @@ fn with_host(hwnd: HWND, f: impl FnOnce(&mut Host, HWND)) -> bool {
 unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     let handled = match msg {
         m if m == appbar::callback_message() && m != 0 => with_host(hwnd, |host, hwnd| {
-            if let Some(bar) = host.bar_of(hwnd) {
-                match bar.on_callback(wp, lp) {
+            let notice = host.bar_of(hwnd).map(|bar| bar.on_callback(wp, lp));
+            if let Some(notice) = notice {
+                match notice {
                     AppBarNotice::Moved(_) => {
                         // SAFETY: timer on our own window; re-arming replaces it.
                         unsafe { SetTimer(Some(hwnd), SETTLE_TIMER, SETTLE_TIMER_MS, None) };
                     }
                     AppBarNotice::FullScreen(on) => {
                         tracing::debug!(on, "full-screen app on the AppBar monitor");
+                        (host.on_event)(PrimaryBarEvent::FullScreen);
                     }
                     AppBarNotice::None => {}
                 }

@@ -20,7 +20,13 @@ impl App {
             self.config_dir.as_deref(),
             strip.ceil() as u32,
             extras,
-            || with_app(App::kick),
+            // Anchors moved, or `ABN_FULLSCREENAPP` on one of the strips.
+            || {
+                with_app(|a| {
+                    a.sync_full_screen();
+                    a.kick();
+                })
+            },
         );
     }
 }

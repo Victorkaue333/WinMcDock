@@ -25,6 +25,18 @@ pub(super) enum MirrorAction {
     Menu(Option<usize>, i32, i32),
     /// Wheel over the volume chip.
     Volume(i32),
+    /// The hovered item changed (`None` = pointer off the items): window previews.
+    Hover(Option<usize>),
+}
+
+/// Where a copy's item sits on screen, for the window previews (physical px).
+pub(super) struct ItemAnchor {
+    /// Icon centre x.
+    pub x: i32,
+    /// Top of the copy's Dock frame.
+    pub top: i32,
+    pub work: PhysicalRect,
+    pub scale: f32,
 }
 
 #[derive(PartialEq)]
@@ -54,9 +66,19 @@ struct Mirror {
 #[derive(Default)]
 pub(super) struct MultiDock {
     mirrors: Vec<Mirror>,
+    /// Monitors a full-screen window owns, and that window (`monitors::full_screen_step`).
+    pub(super) full_screen: Vec<(MonitorId, isize)>,
 }
 
 impl MultiDock {
+    /// Hides each copy whose monitor is in full screen; shows the others again.
+    pub(super) fn suppress_full_screen(&mut self) {
+        for d in &mut self.mirrors {
+            let on = self.full_screen.iter().any(|e| e.0 == d.monitor.id);
+            d.window.set_fullscreen_suppressed(on);
+        }
+    }
+
     /// Keeps one copy per monitor other than `main` when `enabled`; drops the rest.
     /// `on_input` builds each window's input callback for its monitor.
     pub(super) fn sync(
@@ -142,6 +164,37 @@ impl MultiDock {
         let d = self.mirrors.iter_mut().find(|d| d.monitor.id == id)?;
         d.on_input(input, audio)
     }
+
+    /// Item under `(x, y)` (copy-local px) on the copy of monitor `id`.
+    pub(super) fn item_at(&self, id: MonitorId, x: i32, y: i32) -> Option<usize> {
+        let d = self.mirrors.iter().find(|d| d.monitor.id == id)?;
+        match hit_test(d.last.as_ref()?, x as f32, y as f32) {
+            Some(HitTarget::Item(i)) => Some(i),
+            _ => None,
+        }
+    }
+
+    /// Screen anchor of item `i` on the copy of monitor `id`.
+    pub(super) fn anchor(&self, id: MonitorId, i: usize) -> Option<ItemAnchor> {
+        let d = self.mirrors.iter().find(|d| d.monitor.id == id)?;
+        let scale = d.last.as_ref()?.scale;
+        let rest = d.magnifier.rest_layout();
+        let center = rest.item_x.get(i)? + rest.item_size.get(i)? / 2.0;
+        let dx = (center - rest.total_width / 2.0) * scale;
+        Some(ItemAnchor {
+            x: d.bounds.x + (d.frame_w as f32 / 2.0 + dx).round() as i32,
+            top: d.bounds.y,
+            work: d.monitor.work_area,
+            scale,
+        })
+    }
+
+    /// Window previews opened: the copies' name tooltips give way.
+    pub(super) fn clear_tooltips(&mut self) {
+        for d in &mut self.mirrors {
+            d.tooltip = None;
+        }
+    }
 }
 
 impl Mirror {
@@ -186,6 +239,8 @@ impl Mirror {
         scene.running_indicator_line = primary.running_indicator_line;
         scene.clock = primary.clock.clone();
         scene.audio = primary.audio;
+        // Same items, so the HUD's anchor index holds; it fades with the primary's frames.
+        scene.hud = primary.hud;
         scene.max_width_px = self.monitor.work_area.width as f32;
         scene.hover = self.hover;
         scene.pressed = self.pressed;
@@ -234,7 +289,7 @@ impl Mirror {
             SurfaceInput::Move { x, y } => {
                 let Some(hit) = hit_test(scene, x as f32, y as f32) else {
                     self.leave();
-                    return None;
+                    return Some(MirrorAction::Hover(None));
                 };
                 let rest_total = self.magnifier.rest_layout().total_width;
                 let dip = view::pointer_to_dip(x as f32, self.frame_w, rest_total, scene.scale);
@@ -249,12 +304,13 @@ impl Mirror {
                         let text = view::tooltip_text(scene.items.get(i)?, audio)?;
                         Some(Tooltip { text, anchor: i })
                     });
+                    return Some(MirrorAction::Hover(hover));
                 }
                 None
             }
             SurfaceInput::Leave => {
                 self.leave();
-                None
+                Some(MirrorAction::Hover(None))
             }
             SurfaceInput::Press {
                 button: PointerButton::Left,
