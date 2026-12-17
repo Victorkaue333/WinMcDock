@@ -118,9 +118,14 @@ Um único container, da esquerda para a direita:
 6. **Lixeira**: ícone de sistema (vazia/cheia), no fim da área de apps, como a Lixeira da Dock do macOS; clique abre
    a pasta, menu de contexto tem "Esvaziar Lixeira" com a confirmação do Windows
 7. Divisor interno discreto
-8. Controles e indicadores do sistema; o primeiro é a seta **"^" Mostrar ícones ocultos**, logo à esquerda do volume,
-   que abre o painel de ícones ocultos do próprio Windows (Win+B, Enter): os ícones de terceiros não são listados
-   (PoC-14). Some no modo "barra principal", em que a barra nativa está oculta e o painel não abre
+8. Controles e indicadores do sistema numa **cápsula compacta** só deles (preenchimento um pouco mais claro que a
+   Dock, raio total, glifos menores), na ordem: seta **"^" Mostrar ícones ocultos** | divisor curto | rede | volume |
+   microfone | idioma | bateria; microfone e bateria só aparecem quando a capacidade existe (bateria presente; controle
+   de microfone implementado). Clique em volume, rede e idioma abre painéis próprios da Dock (os painéis do Windows
+   ancoram no lugar da barra nativa); roda sobre o volume ajusta o volume. Botão direito: Dispositivos de saída, Mixer
+   de volume, Bluetooth, Configurações de som, Rede e Internet (páginas do Configurações). A seta abre o painel de
+   ícones ocultos do próprio Windows (Win+B, Enter) em todos os modos, reposicionado centrado acima da seta da Dock;
+   no modo "barra principal" a barra nativa é mostrada sem ativar enquanto o painel está aberto e volta a ser oculta. Os ícones de terceiros não são listados (PoC-14). O relógio fica fora da cápsula, à direita
 9. Relógio e data
 10. Divisor vertical discreto + botão **Mostrar área de trabalho** (RF-025): estreito, sem ícone de app; realce de
    hover e tooltip "Mostrar área de trabalho"; nome acessível e acionável por teclado; some, junto com o divisor,
@@ -150,8 +155,10 @@ Um único container, da esquerda para a direita:
   real fica entre "material sobre preto" e "material sobre branco", e o contraste vale para os dois extremos.
   Texto ≥ 4,5:1, glifos/pontos/divisor ≥ 3:1; a pílula do app em foco ganha contorno quando o destaque fica abaixo
   de 3:1. Quando nenhuma cor de texto alcança a meta, um fundo discreto da tinta oposta, com a menor opacidade que
-  basta, entra atrás dos controles do sistema e do relógio (4,5:1) e atrás de Iniciar, Pesquisa, divisores e
-  indicadores (3:1). O valor é calculado a partir dos tokens, sem ler pixels da tela.
+  basta, entra atrás dos controles do sistema e do relógio (4,5:1) e atrás dos glifos monocromáticos (Pesquisa,
+  Visão de Tarefas), divisores, indicadores e "Mostrar área de trabalho" (3:1). O botão Iniciar recebe o mesmo
+  fundo, mas a meta vale para o glifo monocromático: o logotipo azul tem cor fixa e o contraste dele não é
+  garantido. O valor é calculado a partir dos tokens, sem ler pixels da tela.
 
 **Aviso de volume (HUD, RF-011).** Pílula do tamanho de uma dica, acima do item de volume, desenhada na mesma janela
 da Dock (cabe na folga já reservada para dicas): símbolo de volume (mudo/baixo/médio/alto), barra de nível (largura
@@ -172,17 +179,17 @@ Valores preliminares.
 
 | Categoria | Token | Faixa | Valor de trabalho |
 |---|---|---|---|
-| Altura da Dock | `dock.height` | ícone + 2 × folga; folga da barra 4–16 DIP (pedido do mantenedor, 17/dez/2026; antes 64–72 DIP) | 68 DIP (folga 12) |
+| Altura da Dock | `dock.height` | ícone + 2 × folga; folga da barra 2–16 DIP (pedido do mantenedor, 17/dez/2026; antes 64–72 DIP) | 68 DIP (folga 12) |
 | Largura dinâmica | `dock.width` (derivada) | — | fórmula abaixo |
-| Tamanho do ícone | `icon.size` | 40–48 DIP | 44 DIP |
+| Tamanho do ícone | `icon.size` | 24–64 DIP (antes 40–48; ampliada a pedido do mantenedor, 17/dez/2026) | 44 DIP |
 | Escala máxima do ícone | `icon.scale.max` | 1,5–1,65x | 1,6x |
-| Espaçamento entre ícones | `icon.spacing` | 6–10 DIP | 8 DIP |
+| Espaçamento entre ícones | `icon.spacing` | 2–16 DIP (antes 6–10) | 8 DIP |
 | Padding do container | `dock.padding` | 10–14 DIP | 12 DIP |
-| Distância da borda da tela | `dock.offset.bottom` | 8–12 DIP | 10 DIP |
+| Distância da borda da tela | `dock.offset.bottom` | 0–24 DIP (antes 8–12) | 10 DIP |
 | Raio do container | `dock.radius` | 20–24 DIP | 22 DIP |
 | Espessura da borda | `dock.border.width` | 1 DIP | 1 DIP |
 | Indicador de execução | `indicator.size` | 3–4 DIP | 4 DIP |
-| Ícone de controle do sistema | `system.icon.size` | 16–20 DIP | 18 DIP |
+| Ícone de controle do sistema | `system.icon.size` | 16–20 DIP | 16 DIP (slot de 28 DIP, dentro da cápsula de controles) |
 
 Largura dinâmica (em repouso, sem magnificação):
 
@@ -438,16 +445,17 @@ Comportamento:
 - Restaurar padrões.
 - Janela criada sob demanda: ao fechar, libera os recursos gráficos e a Dock continua.
 - Navegação completa por teclado.
-- Páginas (sidebar): **Dock** — Itens da Dock, Aparência, Layout, Ícones, Animações; **Sistema** — Geral, Sistema, Janelas, Multimídia, Monitores, Desempenho; **Sobre** — Sobre e atualizações (* = "Em breve"). Itens da Dock lista os apps fixados na ordem da Dock, com mover para cima/baixo e remover (botões de ícone com nome acessível), e "Adicionar à Dock": lista local dos apps instalados, com pesquisa por nome; app já fixado aparece como "Na Dock". Multimídia tem o grupo real "Ilha" (RF-033); o resto da página segue planejado.
-- Layout e Animações: tamanho, espaçamento, folga da barra (4–16 DIP acima e abaixo dos ícones, via `layout.dock_height`), margem inferior, "Movimento" (cartões Nenhum / Crescer / Lente: Crescer amplia só o ícone sob o cursor sem mover os vizinhos; Lente é a magnificação com vizinhos), escala máxima (desabilitada em Nenhum), "Ao abrir um app" (Nenhuma / Pulo / Pulso / Tremor: repete enquanto o app abre e para, no fim do ciclo, quando surge uma janela nova do app ou após 8 s; movimento reduzido desliga) e reduzir movimento valem na hora na Dock. A borda é só a inferior (esquerda e direita: "Em breve"; o monitor fica na página Monitores). Com a barra principal ligada, a margem também define a faixa reservada. O salto vale para app aberto pela Dock.
-- Monitores: lista os monitores conectados (nome do Windows quando há, resolução, escala, principal) e "Mostrar a Dock em" (`monitors.target`): todos os monitores (padrão; uma cópia da Dock em cada monitor além do principal, com os mesmos itens, relógio e controles, hover e magnificação próprios, clique, menu e roda de volume iguais aos da principal), o monitor principal ou um monitor da lista. Aplicado na hora e segue `WM_DISPLAYCHANGE`; monitor escolhido desconectado volta ao principal sem perder a escolha. Com a barra principal ligada, a Dock principal fica no principal (aviso na página); as cópias ficam na borda inferior da área de trabalho do seu monitor, sem AppBar própria. Seguir o cursor ficou de fora (exigiria polling ou hook global).
-- Desempenho: números do próprio processo (memória em uso e privada, CPU dos últimos 3 s em relação ao computador todo, threads, handles), lidos a cada 1 s só enquanto a página está visível; sem timer fora dela (ADR-007). "Modo economia" só combina ajustes que já existem (magnificação desligada + reduzir movimento ligado).
-- Janelas (`config.windows`): clique no app aberto minimiza (como a barra do Windows; desligado, só traz para a frente), apps abertos não fixados com separador opcional antes deles (desligado por padrão), indicador ponto/linha/desligado, prévia das janelas ao passar o mouse com tempo Rápida 250 / Normal 400 / Calma 700 ms (valor fora dos três aparece como Normal; RF-019; desabilitada enquanto a capacidade "Miniaturas de janelas" estiver indisponível), "Roda sobre um app" (padrão ligado: a roda sobre um app com várias janelas traz a próxima/anterior para a frente; desligado, nada), grupo "No fim da Dock" (apps abertos não fixados com separador, Lixeira e a engrenagem que abre o Control Center, `system_items.settings`, padrão ligada) e o mesmo toggle de Visão de Tarefas de Itens da Dock.
+- Páginas (sidebar): **Dock** — Itens da Dock, Aparência, Layout, Ícones, Animações; **Sistema** — Geral, Sistema, Janelas, Multimídia, Monitores, Desempenho; **Sobre** — Sobre e atualizações (* = "Em breve"). Itens da Dock lista os apps fixados na ordem da Dock, com mover para cima/baixo e remover (botões de ícone com nome acessível), e "Adicionar à Dock": lista local dos apps instalados, com pesquisa por nome; app já fixado aparece como "Na Dock"; app empacotado mostra "App da Microsoft Store ou do Windows" no lugar do AppUserModelID. Multimídia tem o grupo "Ilha" (RF-033) e linhas só de leitura que dizem onde ficam os controles de mídia (Ilha e prévia da janela do player) e a troca da saída de som (volume da Dock); vários players e estado do microfone na Dock ficam fora da página enquanto não existem.
+- Layout e Animações: tamanho dos ícones, altura da barra (ícone + 2 × folga de 2–16 DIP, via `layout.dock_height`; a folga é o que fica guardado, então a barra acompanha o ícone), espaçamento e margem inferior (ícone 24–64, espaçamento 2–16, margem 0–24 DIP; as faixas ficam em `Layout::*` de `config/schema/layout.rs`), "Movimento" (cartões Nenhum / Crescer / Lente: Crescer amplia só o ícone sob o cursor sem mover os vizinhos; Lente é a magnificação com vizinhos), escala máxima (desabilitada em Nenhum), "Ao abrir um app" (Nenhuma / Pulo / Pulso / Tremor: repete enquanto o app abre e para, no fim do ciclo, quando surge uma janela nova do app ou após 8 s; movimento reduzido desliga) e reduzir movimento valem na hora na Dock. A borda é só a inferior (sem linha própria na página; o monitor fica na página Monitores). Com a barra principal ligada, a margem também define a faixa reservada. A animação ao abrir vale para app aberto pela Dock e cresce com o tamanho do ícone.
+- Monitores: lista os monitores conectados (nome do Windows quando há, resolução, escala, principal) e "Mostrar a Dock em" (`monitors.target`): todos os monitores (padrão; uma cópia da Dock em cada monitor além do principal, com os mesmos itens, relógio e controles, hover e magnificação próprios, clique, menu e roda de volume iguais aos da principal), o monitor principal ou um monitor da lista. Aplicado na hora e segue `WM_DISPLAYCHANGE`; monitor escolhido desconectado volta ao principal sem perder a escolha. Com a barra principal ligada, a Dock principal fica no principal (aviso na página e o motivo em cada monitor bloqueado; "Todos os monitores" continua disponível); cada cópia reserva a sua própria faixa como AppBar no seu monitor, e janelas maximizadas param acima dela em todos. Seguir o cursor ficou de fora (exigiria polling ou hook global).
+- Desempenho: números do próprio processo (memória em uso e privada, CPU dos últimos 3 s em relação ao computador todo, "Medindo…" até a segunda amostra, linhas de execução e identificadores), lidos a cada 1 s só enquanto a página está visível; sem timer fora dela (ADR-007). "Modo economia" só combina ajustes que já existem (magnificação desligada + reduzir movimento ligado).
+- Janelas (`config.windows`): clique no app aberto minimiza (como a barra do Windows; desligado, só traz para a frente), apps abertos não fixados com separador opcional antes deles (desligado por padrão), indicador ponto/linha/desligado, prévia das janelas ao passar o mouse com tempo Rápida 250 / Normal 400 / Calma 700 ms (valor fora dos três aparece como Normal; RF-019; desabilitada enquanto a capacidade "Miniaturas de janelas" estiver indisponível), "Roda sobre um app" (padrão ligado: a roda sobre um app com várias janelas traz a próxima/anterior para a frente; desligado, nada), grupo "No fim da Dock" (apps abertos não fixados com separador e a engrenagem que abre o Control Center, `system_items.settings`, padrão ligada). Lixeira e Visão de Tarefas ficam só em Itens da Dock.
 - O motivo de cada recurso limitado ou indisponível (página Sistema) aparece traduzido; o texto técnico em inglês fica só no log.
 - Idioma "Sistema" segue o idioma de exibição do Windows (en se for inglês; senão pt-BR) e volta a ele ao vivo.
-- Geral: "Iniciar com o sistema" grava o valor `Run` do usuário (sem administrador); botões abrem a pasta de configurações e a pasta de registros no Explorer. "Restaurar padrões" pede confirmação e só desliga o início com o Windows se o usuário ligar "Também desligar…" antes; os apps fixados ficam.
+- Geral: "Iniciar com o sistema" grava o valor `Run` do usuário (sem administrador); botões abrem a pasta de configurações e a pasta de registros no Explorer. "Restaurar padrões" pede confirmação e só desliga o início com o Windows se o usuário ligar "Também desligar…" antes (linha visível só com o início ligado); os apps fixados ficam.
 - Sobre e atualizações (ADR-019, RF-034): "Verificar atualizações" consulta o GitHub numa thread de trabalho e mostra o estado (verificando, na versão mais recente, "Nenhuma versão publicada ainda" para resposta 404, nova versão disponível ou erro em pt-BR). Com versão nova: "Ver novidades" (página da versão no navegador) e "Atualizar e reiniciar" (baixa, confere o SHA-256, troca o exe e reinicia). Pasta sem gravação esconde o botão e indica o download manual. "Verificar ao abrir" vem desligado. Links para o repositório e para as issues abrem no navegador padrão (Shell).
 - Página sem implementação aparece como prévia honesta: linhas só de leitura com etiqueta "Planejado" e fonte no PRD ou no backlog, sem controle falso. Na sidebar, ela leva a etiqueta "Em breve".
+- Rótulos pt-BR dos nomes de design: os presets Modern Glass, Classic Frosted, Minimal e Solid aparecem como "Vidro moderno", "Vidro fosco", "Mínimo" e "Sólido"; os estilos Native e Rounded, como "Original" e "Arredondado". O nome em inglês fica neste documento, no `config.json` e na interface em inglês.
 - Cada linha de ajuste tem ícone (Segoe Fluent Icons), título, descrição de uma linha que explica o efeito e o controle à direita. Escolhas curtas usam `SegmentedControl`; opções visuais (tema, estilo de ícone) usam cartões selecionáveis (`OptionCard`, papel de rádio).
 
 Componentes, no método do Astryx: primitivas (Button, IconButton, Toggle, Checkbox, Radio, Slider, Select,
@@ -503,8 +511,36 @@ que seja o tema da Dock (referência do mantenedor, 16/dez/2026). Valores em DIP
 - Parte de avisos do cartão: chip 32 de altura (fundo `chip` `#FFB04024`, ponto âmbar, texto `chip_text` `#FFC470`)
   com botão de abrir o app (32 × 32, só com AUMID conhecido); rodapé 28 com sino, "Avisos recentes · N" e botão
   "Ver" 44 × 26 (abre a central de notificações). Espaço de 8 entre chip e rodapé.
+- Microfone (`island.show_mic`): ao começar o uso, a linha transitória mostra ponto `mic` `#FF5C48` + "App · gravando"
+  por ~4 s; depois, só um ponto de raio 3,5 na borda esquerda da pílula, com a linha de mídia deslocada 12 à direita.
+  Passar o ponteiro mostra a linha de novo; o cartão ganha uma linha de 22 no fim com o mesmo texto. Sem pulso.
 - Pílula vazia: com `island.always_show`, a cápsula fica à mostra mesmo sem mídia nem aviso; em tela cheia a Ilha
   some e nada anima.
+
+## 18. Painéis da bandeja
+
+Painéis de volume, rede e idioma (RF-011, ADR-021), abertos pelo clique no segmento da pílula. Popup em camada
+próprio, desenhado na CPU como a Ilha. Valores em DIP, preliminares, em `PanelMetrics` (`M`) e `PanelPalette` de
+`presentation/tray_panel_painter.rs`.
+
+- Caixa: largura 320, raio 12, borda de 1 px, sombra de 3 anéis sem desfoque; centrada acima do segmento, a 10 da
+  cápsula, presa à área de trabalho na horizontal e nunca acima do topo dela.
+- Material: o do tema da Dock, opaco como a dica (escuro `#242428FA`, claro `#FAFAFAFC`), com o destaque da Dock.
+  Texto `#F5F5F5`/`#191919`, secundário `#A8A8A8`/`#595959`.
+- Linhas (recuo 6, realce de hover/pressionado com raio 6): volume 52 (botão de mudo 32, trilho 4 com preenchimento
+  no destaque, botão 16, "N" à direita); interruptor 44 (rótulo, "Ligado/Desligado", interruptor 40 × 20 como o do
+  Windows); escolha 40, ou 50 com segunda linha (marca de seleção no destaque); título de seção 30; aviso 44; link 36.
+  Coluna de ícones 44, glifos Segoe Fluent 16; texto 13, secundário 11,5, com reticências.
+- Divisor de 1 px antes do primeiro link. Ordem: conteúdo (volume e saídas; Wi-Fi, redes até 6, cabo, Bluetooth;
+  idiomas), depois links (Mixer de volume, Configurações de som; Mais redes Wi-Fi, Dispositivos Bluetooth, Rede e
+  Internet; Configurações de idioma).
+- Rede: barras de sinal em 4 níveis com as que faltam esmaecidas; rede conectada no destaque com "Conectado";
+  cadeado nas redes protegidas. Sem Wi-Fi e com conexão: "Conectado por cabo".
+- Sem animação de entrada: aparece já pronto, depois que os dados chegam. Teclado: Esc fecha, setas movem o realce,
+  Enter/Espaço acionam, esquerda/direita ajustam o volume.
+- Fecha com clique fora do segmento próprio em qualquer Dock (principal ou cópia), troca de janela em primeiro
+  plano, Esc ou novo clique no segmento, mesmo se o Windows recusar o primeiro plano ao painel. O item "Dispositivos
+  de saída" do menu de contexto abre o painel de volume. Com o painel aberto, o HUD de volume da Dock não aparece.
 
 ## Decisões visuais pendentes
 

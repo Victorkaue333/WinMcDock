@@ -161,7 +161,9 @@ Critérios de aceite:
 
 Planeja: volume, dispositivo de saída de áudio, rede, idioma do teclado, microfone, bateria (quando disponível), aplicativos em segundo plano e notificações (quando viável). Diferencia controles próprios do WinMcDock da bandeja nativa do Explorer; **não presume** que ícones e notificações da bandeja possam ser replicados por API pública (PoC-14).
 
-Nota por plataforma: trocar o dispositivo de áudio padrão não tem API pública documentada no Windows (PoC-09); alternativa é abrir a configuração de som do sistema.
+Nota por plataforma: trocar o dispositivo de áudio padrão não tem API pública documentada no Windows (PoC-09). Por decisão do mantenedor (ADR-021, 17/dez/2026), a Dock usa `IPolicyConfig` atrás de capacidade e abre a configuração de som quando ele falta ou falha.
+
+Painéis próprios (ADR-021): clique em volume, rede ou idioma abre um painel da Dock logo acima do segmento (especificação visual em [DESIGN](DESIGN.md) §18).
 
 Critérios de aceite:
 - DADO um controle suportado (ex.: volume), QUANDO o usuário o alterar, ENTÃO o estado do sistema muda e a Dock reflete mudanças externas.
@@ -169,6 +171,10 @@ Critérios de aceite:
 - DADO o volume ou o mudo alterado (roda do mouse sobre o volume ou mudança externa), QUANDO a mudança chegar, ENTÃO um aviso de volume (HUD) aparece acima do item de volume com símbolo (mudo/baixo/médio/alto), barra de nível e "N%", no tema atual, sem roubar o foco.
 - DADO o HUD visível, QUANDO passarem cerca de 1,4 s sem nova mudança, ENTÃO ele some por um timer único (zero CPU em repouso); com redução de movimento, aparece e some sem esmaecer.
 - DADO a primeira leitura do volume na inicialização, QUANDO a Dock iniciar, ENTÃO o HUD não aparece.
+- DADO um clique em volume, rede ou idioma na pílula, QUANDO o painel abrir, ENTÃO ele aparece centrado acima do segmento, dentro da área de trabalho, na Dock principal ou na cópia do outro monitor; um novo clique no segmento, clique fora, Esc ou a troca de app o fecham.
+- DADO o painel de volume, QUANDO o usuário clicar num dispositivo de saída, ENTÃO ele vira o padrão do Windows; se a troca falhar ou a capacidade faltar, abre a configuração de som.
+- DADO o painel de rede, QUANDO o usuário clicar numa rede com perfil salvo, ENTÃO a Dock conecta; sem perfil ou com senha, abre a lista de redes do Windows (a Dock não pede senha).
+- DADO o painel de idioma, QUANDO o usuário escolher um idioma, ENTÃO a janela que estava em primeiro plano recebe o pedido de troca e volta ao primeiro plano.
 
 ### RF-012 — Múltiplos monitores
 
@@ -210,7 +216,7 @@ Critérios de aceite:
 - DADO a ocultação ativada, QUANDO a Dock sair normalmente, ENTÃO a barra nativa é restaurada.
 - DADO a ocultação ativada, QUANDO a Dock falhar de forma inesperada, ENTÃO a barra nativa não permanece oculta após o próximo início ou por mecanismo de recuperação definido na PoC-12.
 - DADO o Explorer reiniciar (`TaskbarCreated`), QUANDO ocorrer, ENTÃO o estado desejado é reaplicado ou a barra é restaurada, sem estado inconsistente.
-- DADO a opção "Usar a WinMcDock como barra principal" desligada (padrão), QUANDO a Dock rodar, ENTÃO nenhuma preferência da barra nativa é alterada.
+- DADO a opção "Usar a WinMcDock como barra principal" desligada pelo usuário (o padrão é ligada desde 17/dez/2026, ADR-020), QUANDO a Dock rodar, ENTÃO nenhuma preferência da barra nativa é alterada.
 - DADO a opção ligada, QUANDO a Dock iniciar, ENTÃO a barra nativa some em todos os monitores, a Dock ocupa a borda inferior do monitor principal como AppBar e janelas maximizadas param acima dela (ADR-020).
 - DADO a opção ligada, QUANDO o usuário a desligar, a Dock sair, entrar em panic ou a sessão terminar (`WM_ENDSESSION`), ENTÃO a faixa da AppBar é liberada e a barra volta ao estado original (inclusive a preferência de auto-hide), verificado antes de concluir.
 - DADO um encerramento forçado ou queda de energia com a barra oculta, QUANDO a Dock iniciar de novo ou o usuário rodar `windock.exe --restore-taskbar`, ENTÃO a barra volta ao estado gravado no arquivo de estado e o arquivo é apagado. Até lá a barra principal fica oculta (medido na PoC-12; ver ADR-020).
@@ -329,6 +335,8 @@ Critérios de aceite:
 - DADO o cartão aberto com avisos, QUANDO for desenhado, ENTÃO mostra o último aviso num chip com ponto âmbar e botão de abrir o app (só com AUMID conhecido) e o rodapé "Avisos recentes · N" com o botão "Ver", que abre a central de notificações.
 - DADO um app em tela cheia, apresentação ou jogo D3D em tela cheia (`SHQueryUserNotificationState`), QUANDO detectado na leitura de avisos, ENTÃO a Ilha some, nada anima e nenhum aviso entra; depois disso, os avisos chegados no intervalo não são repetidos.
 - DADO `island.always_show` ligado, QUANDO não houver mídia nem aviso, ENTÃO a cápsula vazia continua à mostra.
+- DADO `island.show_mic` ligado (padrão) e um app começando a usar o microfone, QUANDO isso acontecer, ENTÃO a pílula mostra "● App · gravando" (+N com mais apps) por cerca de 4 s e depois fica só um ponto vermelho na borda esquerda enquanto o uso durar; passar o ponteiro mostra a linha de novo e o cartão aberto ganha uma linha do microfone; sem uso, o ponto some. O nome vem da descrição do executável (ex.: "Google Chrome"); caminhos de executável nunca vão para o log.
+- DADO "Mostrar avisos recentes na Ilha" ligado pelo usuário e o acesso às notificações ainda não permitido, QUANDO a opção for ligada, ENTÃO a WinMcDock pede o acesso ao Windows uma vez, sem esperar a resposta.
 - Aviso de volume (RF-011) na Ilha: pendente.
 
 ### RF-034 — Atualização pelo próprio app (iniciada pelo usuário)

@@ -30,6 +30,7 @@ WinMcDock não é produto oficial da Apple nem da Microsoft e não tem associaç
 | ADR-018 | Dependências de suporte: `thiserror` (erros tipados) e `tracing-subscriber` (log em arquivo) | Aceita |
 | ADR-019 | Atualização iniciada pelo usuário via GitHub Releases (WinHTTP + CNG, sem crate nova) | Aceita (16/dez/2026) — repositório público na release; assinatura digital fica para depois |
 | ADR-020 | Modo "barra principal": ocultar a barra nativa (auto-hide documentado + ocultar as janelas da barra, classes internas do Explorer) e reservar a faixa da Dock como AppBar | Aceita (16/dez/2026) — camada B como exceção; encerramento forçado aceito sem processo vigia |
+| ADR-021 | Painéis próprios da bandeja (volume, rede, idioma) acima da pílula; troca da saída de áudio por `IPolicyConfig` (não documentada) como exceção, com recuo para `ms-settings:sound` | Aceita (17/dez/2026) — decisão do mantenedor: "Painéis próprios" |
 
 ## Como registrar um ADR
 
@@ -368,6 +369,7 @@ Regras:
   - A seção 5 da PLATFORM-INTEGRATION proíbe classes internas do Explorer como caminho principal.
 - **Decisão:**
   1. Opção desligada por padrão (`behavior.hide_native_taskbar = false`). Desligada, nada do sistema é tocado.
+     - **Nota (17/dez/2026): padrão ligado por decisão do mantenedor.** `behavior.hide_native_taskbar` passa a `true`: primeira execução e config antiga sem a chave ocultam a barra ao iniciar; config que diz `false` continua desligada. Os caminhos de restauração do item 5 não mudam.
   2. Caminho documentado: `SHAppBarMessage(ABM_SETSTATE, ABS_AUTOHIDE)`. Ele libera a área de trabalho em todos os monitores. Como muda uma preferência persistente do usuário, o estado original é gravado num arquivo **antes** de ocultar, e o arquivo nunca é sobrescrito.
   3. Camada adicional (a exceção que este ADR pede): `ShowWindow(SW_HIDE)` nas janelas `Shell_TrayWnd` e `Shell_SecondaryTrayWnd`, buscadas por `FindWindow` a cada uso e nunca guardadas. Sem ela, o auto-hide mostra a barra quando o mouse toca a borda inferior, justamente onde está a Dock. Fica atrás de capacidade: Unavailable sem `Shell_TrayWnd`; Degraded só com auto-hide. Não há injeção, hook nem escrita no Explorer.
   4. A Dock reserva a sua faixa como AppBar documentada na borda inferior do monitor principal (`ABM_NEW`/`ABM_QUERYPOS`/`ABM_SETPOS`, tratando `ABN_POSCHANGED` e `ABN_FULLSCREENAPP`), de modo que janelas maximizadas parem acima dela. Os outros monitores ficam sem barra e com a área inteira.
@@ -390,3 +392,41 @@ Regras:
   - Camada B: o mantenedor aceitou (16/dez/2026) as classes internas do Explorer como exceção à seção 5 da PLATFORM-INTEGRATION, sempre atrás de capacidade e com recuo para só auto-hide (Degraded).
 - **Validação:** PoC-12 (7 ciclos, todos restaurados e verificados). Testes unitários do arquivo de estado. Teste `#[ignore]` `integration_kill_then_repair` (encerramento forçado + reparo) para rodar à mão. NÃO PROVADO: hover, tecla Win, reinício real do Explorer, janela maximizada, `ABN_FULLSCREENAPP`, `WM_ENDSESSION`.
 - **Revisitar quando:** uma build do Windows mudar as classes da barra, a Microsoft documentar um jeito de ocultar a barra, ou a Dock ganhar suporte a vários monitores.
+
+## ADR-021 — Painéis próprios da bandeja; troca da saída de áudio por `IPolicyConfig` como exceção
+
+- **Status:** Aceita pelo mantenedor em 17/dez/2026 (escolha "Painéis próprios (Recomendado)").
+- **Data:** 17/dez/2026
+- **Decisores:** mantenedor (aprova); agente tray-panels (Opus) redigiu
+- **Requisitos afetados:** RF-011, RF-022, RNF-008; exceção à seção 4 do `CLAUDE.md` e à seção 5 da PLATFORM-INTEGRATION, como a camada B do ADR-020
+- **PoCs relacionadas:** PoC-09 (áudio), PoC-10 (rede)
+- **Contexto:**
+  - A pílula da Dock é `^ | rede | volume | idioma`. O clique abria os painéis do Windows (por atalho de teclado), que ancoram no lugar da barra nativa. Com a barra oculta (ADR-020), eles abrem fora da Dock e parecem quebrados (relato do mantenedor, 17/dez/2026).
+  - O mantenedor quer painéis desenhados pela própria Dock, logo acima do segmento clicado, como no Doca: volume com a lista de fones e caixas de som, Wi-Fi, Bluetooth e idioma.
+  - Trocar o dispositivo de saída padrão não tem API pública. A única forma usada por apps de terceiros (EarTrumpet, SoundSwitch, AudioDeviceCmdlets) é a interface não documentada `IPolicyConfig`.
+- **Decisão:**
+  1. Volume, rede e idioma abrem painéis próprios: popup layered desenhado na CPU com tiny-skia (ADR-016), centrado acima do segmento, a 10 DIP da cápsula, preso à área de trabalho, na Dock principal ou na cópia do outro monitor. Um painel por vez. Fecha com novo clique no segmento, clique em outro ponto da Dock, Esc ou perda do primeiro plano. Ao contrário da Dock, o painel **se ativa** ao abrir, como os painéis do Windows: o usuário acabou de clicar na Dock, então `SetForegroundWindow` é permitido; Esc e as setas chegam a ele, e a perda de ativação (`WM_ACTIVATE`/`WA_INACTIVE`) substitui um hook global. A janela que tinha o foco o recebe de volta ao fechar por Esc ou novo clique.
+  2. APIs documentadas: lista de saídas por `IMMDeviceEnumerator` com nomes amigáveis, atualizada por `IMMNotificationClient` sem polling. Wi-Fi pela Native Wifi API (`WlanEnumInterfaces`, `WlanGetAvailableNetworkList`, `WlanScan`, `WlanConnect` com perfil salvo, `WlanRegisterNotification`). Rádios Wi-Fi e Bluetooth por `Windows.Devices.Radios` (sem admin). Idioma por `GetKeyboardLayoutList` e `WM_INPUTLANGCHANGEREQUEST` postado à janela em primeiro plano. Rede sem senha salva ou com portal abre `ms-availablenetworks:`; a Dock não pede senha.
+  3. **Exceção:** a troca da saída padrão usa `IPolicyConfig::SetDefaultEndpoint` (CLSID `870af99c-171d-4f9e-af0d-e63df40c2bc9`, IID `f8679f50-850a-41cf-9c72-430f290290c8`, 11º método depois de `IUnknown`) para os três papéis (console, multimídia, comunicações). Fica atrás da capacidade `output_device_switch`: Degradado quando a classe e a interface existem (probe só cria o objeto, nunca chama), Indisponível caso contrário. Qualquer falha abre `ms-settings:sound` e é registrada sem nome nem id do dispositivo. Sem admin, sem injeção, sem escrita no registro.
+  4. Ícones ocultos (`^`) continuam no painel do Windows, reposicionado acima da seta (outro agente). O aviso de volume (HUD) e a roda sobre o volume ficam como estão.
+  5. Features novas do crate `windows` (nenhuma crate nova): `Devices_Radios`, `Foundation_Collections`, `Win32_NetworkManagement_WiFi`, `Win32_NetworkManagement_Ndis` (exigida por `WLAN_CONNECTION_PARAMETERS`).
+- **Alternativas consideradas:**
+  - Painéis do Windows reposicionados: rejeitada pelo mantenedor; ancoram na barra nativa e alguns não aceitam mover.
+  - Só abrir `ms-settings:sound` para trocar a saída: documentado, mas tira o usuário da Dock a cada troca; fica como recuo.
+  - Popup sem ativação (`WS_EX_NOACTIVATE`, como a Ilha): não recebe Esc e só detecta clique fora com hook global de mouse, que o `CLAUDE.md` proíbe.
+  - Wi-Fi ligado/desligado por `WlanSetInterface`: pode exigir elevação; `Windows.Devices.Radios` cobre Wi-Fi e Bluetooth sem admin.
+- **Consequências:**
+  - Abrir um painel tira o primeiro plano do app do usuário até fechar, como os painéis do Windows. A troca de idioma vai para a janela que estava em primeiro plano antes da abertura.
+  - Custo parado zero: sem timer; os observadores (saídas, Wi-Fi) vivem só com o painel aberto.
+  - Depois de uma troca de saída, o observador de volume é recriado para o novo padrão.
+- **Riscos:**
+
+| Risco | Impacto | Mitigação |
+|---|---|---|
+| CLSID, IID ou ordem dos métodos de `IPolicyConfig` mudar numa build do Windows | Troca falha, ou chamada no slot errado | Definição conferida em duas fontes independentes; teste de layout fixa o slot; falha de criação = Indisponível; falha de chamada = abre `ms-settings:sound` |
+| Lista de Wi-Fi negada (acesso à localização desligado em builds recentes) | Sem redes no painel | Linha "Redes não listadas" que abre `ms-settings:privacy-location` |
+| `SetForegroundWindow` recusado | Esc e clique fora não chegam | Painel segue por mouse; fecha no próximo clique na Dock ou na troca de app |
+| App que ignora `WM_INPUTLANGCHANGEREQUEST` | Idioma não muda nele | Limite documentado do Windows; link para Configurações de idioma |
+
+- **Validação:** teste de layout do slot `SetDefaultEndpoint`; enumeração real só leitura nesta máquina (17/dez/2026): 7 saídas com nomes e o padrão marcado, `IPolicyConfig` criado, 2 layouts com nomes distintos ("ABNT" e "ABNT2"), sem adaptador Wi-Fi, rádio Bluetooth presente; testes unitários do modelo, posição e recuo; PNGs dos painéis nos dois temas. NÃO PROVADO: a troca real de saída (não executada para não mexer no dispositivo do mantenedor), `WlanConnect`, ligar/desligar rádios, lista de Wi-Fi negada.
+- **Revisitar quando:** a Microsoft documentar uma API para trocar a saída padrão, uma build quebrar `IPolicyConfig`, ou o painel precisar de mais de um adaptador Wi-Fi.

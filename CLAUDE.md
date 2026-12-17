@@ -49,6 +49,7 @@ Detalhe em [`doc/STACK.md`](doc/STACK.md) e [`SECURITY.md`](SECURITY.md).
 - Aplicação nativa, um processo, sem runtime web e sem servidor local.
 - Persistência em JSON versionado (ADR-005); sem banco.
 - Sem API não documentada como caminho principal (ex.: `IPolicyConfig`, classes internas do Explorer); só como pesquisa, atrás de capacidade e fallback.
+  Exceções aceitas pelo mantenedor: classes da barra nativa (ADR-020, camada B) e `IPolicyConfig` para trocar a saída de áudio (ADR-021).
 - Sem privilégio de administrador, sem injeção de código, sem hooks globais invasivos, sem alteração permanente do sistema.
 - Tudo funciona offline; nenhum dado sai da máquina.
 - Sem polling de alta frequência; renderização só sob demanda (ADR-007).
@@ -142,7 +143,7 @@ Dependência nova, serviço novo ou troca de versão maior exige **ADR em [`doc/
 
 ## 14. Registro de decisões
 
-Todas as decisões arquiteturais e de stack vivem em [`doc/DECISIONS.md`](doc/DECISIONS.md) (ADR-001..020; formato em `doc/templates/TEMPLATE-adr.md`). ADR em Proposta ou Pendente **não** autoriza implementar o que ela descreve. Decisão fixa só muda por novo ADR com aval do mantenedor.
+Todas as decisões arquiteturais e de stack vivem em [`doc/DECISIONS.md`](doc/DECISIONS.md) (ADR-001..021; formato em `doc/templates/TEMPLATE-adr.md`). ADR em Proposta ou Pendente **não** autoriza implementar o que ela descreve. Decisão fixa só muda por novo ADR com aval do mantenedor.
 
 ## 15. Orquestração de agentes
 
