@@ -1,0 +1,17 @@
+# Normalize line endings: LF in the repository, CRLF only where Windows tools need it.
+* text=auto
+*.rs text eol=lf
+*.slint text eol=lf
+*.toml text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.po text eol=lf
+*.ps1 text eol=crlf
+*.rc text eol=crlf
+*.manifest text eol=crlf
+*.png binary
+*.ico binary
+*.webp binary
+*.jpg binary
+*.jpeg binary
+*.gif binary

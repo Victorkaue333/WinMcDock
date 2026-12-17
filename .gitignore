@@ -1,0 +1,7 @@
+# Build output (Rust)
+/desktop/target/
+# Pacotes locais gerados (ZIP, checksums)
+/dist/
+# Graphify local machine state (absolute paths of this PC)
+/graphify-out/.graphify_python
+/graphify-out/.graphify_build_state.json
