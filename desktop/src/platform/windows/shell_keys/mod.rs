@@ -17,10 +17,10 @@ use windows::Win32::Graphics::Gdi::{
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::WindowsAndMessaging::{
     CHILDID_SELF, DispatchMessageW, EVENT_OBJECT_HIDE, EVENT_OBJECT_LOCATIONCHANGE,
-    EVENT_OBJECT_SHOW, EVENT_SYSTEM_FOREGROUND, FindWindowW, GetClassNameW, GetWindowRect,
-    IsWindowVisible, MSG, MsgWaitForMultipleObjects, OBJID_WINDOW, PM_REMOVE, PeekMessageW,
-    QS_ALLINPUT, SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER,
-    SetWindowPos, ShowWindow, TranslateMessage, WINEVENT_OUTOFCONTEXT,
+    EVENT_OBJECT_SHOW, EVENT_SYSTEM_FOREGROUND, FindWindowW, GetClassNameW, GetForegroundWindow,
+    GetWindowRect, IsWindowVisible, MSG, MsgWaitForMultipleObjects, OBJID_WINDOW, PM_REMOVE,
+    PeekMessageW, QS_ALLINPUT, SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOSIZE,
+    SWP_NOZORDER, SetWindowPos, ShowWindow, TranslateMessage, WINEVENT_OUTOFCONTEXT,
 };
 use windows::core::w;
 
@@ -40,8 +40,9 @@ pub enum ShellSurface {
     /// Next input language/keyboard, with the switcher shown (Win+Space).
     InputSwitcher,
     /// Win+B focuses the notification area (its first element is the "Mostrar ícones
-    /// ocultos" chevron); Enter opens the flyout. A hidden native taskbar is shown (without
-    /// activation) for the flyout's lifetime, then hidden again.
+    /// ocultos" chevron); Enter opens the flyout, sent only once the taskbar has the focus. A
+    /// hidden native taskbar is shown (without activation) from Win+B until the flyout takes
+    /// the focus, then hidden again.
     TrayOverflow,
 }
 
@@ -106,8 +107,8 @@ pub struct FlyoutAnchor {
 }
 
 /// Like `open`; for a flyout also reports whether it took the foreground. A hidden native
-/// taskbar is shown (without activation) while the flyout is open, then hidden again, so the
-/// call blocks for the flyout's lifetime (at most `TRAY_WAIT_MAX`; use a worker).
+/// taskbar is shown (without activation) only until the flyout has the focus. The call follows
+/// the flyout for its lifetime (at most `TRAY_WAIT_MAX`; use a worker).
 pub fn open_flyout(surface: ShellSurface) -> PlatformResult<bool> {
     open_flyout_at(surface, None)
 }
@@ -116,19 +117,21 @@ pub fn open_flyout(surface: ShellSurface) -> PlatformResult<bool> {
 /// taskbar's spot, when Windows lets it be moved.
 pub fn open_flyout_at(surface: ShellSurface, anchor: Option<FlyoutAnchor>) -> PlatformResult<bool> {
     let Some(class) = surface.flyout_class() else {
-        return send(surface).map(|()| true);
+        return send(surface.chords()).map(|()| true);
     };
-    let revealed = reveal_hidden_taskbar();
-    let sent = send(surface);
-    let opened = sent.is_ok() && watch_flyout(class, anchor);
-    if let Some(bar) = revealed {
+    let bar = reveal_hidden_taskbar();
+    let opened = watch_flyout(class, anchor, bar, surface.chords());
+    if let Some(bar) = bar {
         // SAFETY: hides the taskbar window we showed above; a stale handle makes it a no-op.
         unsafe {
             let _ = ShowWindow(bar, SW_HIDE);
         }
     }
-    sent.map(|()| opened)
+    opened
 }
+
+/// Explorer's primary taskbar window class (an Explorer internal, looked up on every use).
+const TASKBAR_CLASS: &str = "Shell_TrayWnd";
 
 /// The primary taskbar, shown without activation if it is hidden (the Dock's "barra
 /// principal" mode hides it; its auto-hide state is left as is). `Some` only if it was hidden.
@@ -150,6 +153,44 @@ struct Watch {
     anchor: Option<FlyoutAnchor>,
     seen: bool,
     gone: bool,
+    /// The taskbar we revealed, until it is hidden again.
+    bar: Option<HWND>,
+    /// The taskbar took the foreground (Win+B landed): the next keys may go.
+    tray_focused: bool,
+}
+
+/// What one WinEvent asks of the watch.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct Step {
+    place: bool,
+    hide_bar: Option<HWND>,
+}
+
+impl Watch {
+    fn on_event(&mut self, event: u32, class: &str) -> Step {
+        let is_flyout = class == self.class;
+        match event {
+            EVENT_SYSTEM_FOREGROUND if !is_flyout => {
+                self.tray_focused |= class == TASKBAR_CLASS;
+                self.gone |= self.seen;
+            }
+            EVENT_OBJECT_HIDE if is_flyout => self.gone |= self.seen,
+            EVENT_SYSTEM_FOREGROUND | EVENT_OBJECT_SHOW | EVENT_OBJECT_LOCATIONCHANGE
+                if is_flyout =>
+            {
+                self.seen |= event != EVENT_OBJECT_LOCATIONCHANGE;
+                // With the focus on the flyout the taskbar has done its job. Hiding it at
+                // EVENT_OBJECT_SHOW instead closes the flyout (measured 17/dez/2026).
+                let up = event == EVENT_SYSTEM_FOREGROUND;
+                return Step {
+                    place: self.anchor.is_some(),
+                    hide_bar: if up { self.bar.take() } else { None },
+                };
+            }
+            _ => {}
+        }
+        Step::default()
+    }
 }
 
 thread_local! {
@@ -157,17 +198,31 @@ thread_local! {
 }
 
 /// Follows the flyout of `class` with out-of-context WinEvents (show, move, hide, foreground):
-/// moves it above `anchor` as soon as it shows (and again if Explorer moves it back), and
-/// returns once it has closed or lost the foreground. False if it never appeared within
-/// `APPEAR_MAX`. Runs only after a click, for at most `TRAY_WAIT_MAX`.
-fn watch_flyout(class: &'static str, anchor: Option<FlyoutAnchor>) -> bool {
+/// moves it above `anchor` as soon as it shows (and again if Explorer moves it back), hides
+/// the revealed taskbar `bar` once the flyout is up, and returns once the flyout has closed or
+/// lost the foreground. False if it never appeared within `APPEAR_MAX`. Runs only after a
+/// click, for at most `TRAY_WAIT_MAX`.
+fn watch_flyout(
+    class: &'static str,
+    anchor: Option<FlyoutAnchor>,
+    bar: Option<HWND>,
+    chords: &[&[VIRTUAL_KEY]],
+) -> PlatformResult<bool> {
     const APPEAR_MAX: Duration = Duration::from_secs(3);
+    // Win+B normally lands in a few ms; without the taskbar focus the rest (Enter) would go
+    // to the user's window, so it is not sent at all.
+    const FOCUS_MAX: Duration = Duration::from_secs(1);
+    const FOCUS_SETTLE: Duration = Duration::from_millis(60);
     WATCH.with_borrow_mut(|w| {
         *w = Some(Watch {
             class,
             anchor,
             seen: false,
             gone: false,
+            bar,
+            // Already focused: Win+B raises no foreground event then.
+            // SAFETY: read-only query of the foreground window.
+            tray_focused: class_of(unsafe { GetForegroundWindow() }) == TASKBAR_CLASS,
         })
     });
     let hooks: Vec<HWINEVENTHOOK> = [
@@ -190,13 +245,32 @@ fn watch_flyout(class: &'static str, anchor: Option<FlyoutAnchor>) -> bool {
     })
     .filter(|h| !h.is_invalid())
     .collect();
+    // Hooks first: Win+B's focus change must not happen before we listen.
+    let (first, rest) = chords.split_at(chords.len().min(1));
+    let sent = send(first);
     let start = Instant::now();
     let mut msg = MSG::default();
-    loop {
-        let (seen, gone) =
-            WATCH.with_borrow(|w| w.as_ref().map_or((false, true), |w| (w.seen, w.gone)));
+    let mut rest_sent = rest.is_empty();
+    while sent.is_ok() {
+        let (seen, gone, focused) = WATCH.with_borrow(|w| {
+            w.as_ref()
+                .map_or((false, true, false), |w| (w.seen, w.gone, w.tray_focused))
+        });
         let waited = start.elapsed();
-        if gone || waited > TRAY_WAIT_MAX || (!seen && waited > APPEAR_MAX) {
+        if !rest_sent && focused {
+            rest_sent = true;
+            // The chevron takes the keyboard focus a moment after the taskbar window does.
+            std::thread::sleep(FOCUS_SETTLE);
+            if let Err(e) = send(rest) {
+                tracing::warn!(error = %e, "flyout keys failed");
+                break;
+            }
+        }
+        if gone
+            || waited > TRAY_WAIT_MAX
+            || (!rest_sent && waited > FOCUS_MAX)
+            || (!seen && waited > APPEAR_MAX)
+        {
             break;
         }
         // SAFETY: plain wait and message pump on this thread; `msg` outlives the calls.
@@ -212,7 +286,8 @@ fn watch_flyout(class: &'static str, anchor: Option<FlyoutAnchor>) -> bool {
         // SAFETY: a hook installed above on this thread.
         let _ = unsafe { UnhookWinEvent(h) };
     }
-    WATCH.with_borrow_mut(|w| w.take()).is_some_and(|w| w.seen)
+    let seen = WATCH.with_borrow_mut(|w| w.take()).is_some_and(|w| w.seen);
+    sent.map(|()| seen)
 }
 
 unsafe extern "system" fn flyout_event(
@@ -229,19 +304,15 @@ unsafe extern "system" fn flyout_event(
     }
     WATCH.with_borrow_mut(|w| {
         let Some(w) = w else { return };
-        let is_flyout = class_of(hwnd) == w.class;
-        match event {
-            EVENT_SYSTEM_FOREGROUND if !is_flyout => w.gone |= w.seen,
-            EVENT_OBJECT_HIDE if is_flyout => w.gone |= w.seen,
-            EVENT_SYSTEM_FOREGROUND | EVENT_OBJECT_SHOW | EVENT_OBJECT_LOCATIONCHANGE
-                if is_flyout =>
-            {
-                w.seen |= event != EVENT_OBJECT_LOCATIONCHANGE;
-                if let Some(a) = w.anchor {
-                    place(hwnd, a);
-                }
+        let step = w.on_event(event, &class_of(hwnd));
+        if let Some(bar) = step.hide_bar {
+            // SAFETY: hides the taskbar window this watch revealed; stale handle is a no-op.
+            unsafe {
+                let _ = ShowWindow(bar, SW_HIDE);
             }
-            _ => {}
+        }
+        if let (true, Some(a)) = (step.place, w.anchor) {
+            place(hwnd, a);
         }
     });
 }
@@ -303,8 +374,8 @@ fn class_of(hwnd: HWND) -> String {
 
 const TRAY_WAIT_MAX: Duration = Duration::from_secs(30);
 
-fn send(surface: ShellSurface) -> PlatformResult<()> {
-    for (i, keys) in surface.chords().iter().enumerate() {
+fn send(chords: &[&[VIRTUAL_KEY]]) -> PlatformResult<()> {
+    for (i, keys) in chords.iter().enumerate() {
         if i > 0 {
             std::thread::sleep(CHORD_GAP);
         }
@@ -347,6 +418,71 @@ mod tests {
             .unwrap_or((700, 980));
         let anchor = FlyoutAnchor { center_x, bottom };
         assert!(open_flyout_at(ShellSurface::TrayOverflow, Some(anchor)).unwrap());
+    }
+
+    fn watch(bar: Option<HWND>) -> Watch {
+        Watch {
+            class: "Flyout",
+            anchor: Some(FlyoutAnchor {
+                center_x: 0,
+                bottom: 0,
+            }),
+            seen: false,
+            gone: false,
+            bar,
+            tray_focused: false,
+        }
+    }
+
+    #[test]
+    fn taskbar_focus_releases_the_next_keys_and_flyout_focus_hides_the_taskbar() {
+        let bar = HWND(7 as _);
+        let mut w = watch(Some(bar));
+        // Some other window's focus change does not count as Win+B landing.
+        assert_eq!(
+            w.on_event(EVENT_SYSTEM_FOREGROUND, "Chrome"),
+            Step::default()
+        );
+        assert!(!w.tray_focused);
+        assert_eq!(
+            w.on_event(EVENT_SYSTEM_FOREGROUND, TASKBAR_CLASS),
+            Step::default()
+        );
+        assert!(w.tray_focused && !w.gone);
+        // Shown but not focused yet: placed, the taskbar stays (hiding it closes the flyout).
+        assert_eq!(
+            w.on_event(EVENT_OBJECT_SHOW, "Flyout"),
+            Step {
+                place: true,
+                hide_bar: None
+            }
+        );
+        assert!(w.seen);
+        assert_eq!(
+            w.on_event(EVENT_SYSTEM_FOREGROUND, "Flyout").hide_bar,
+            Some(bar)
+        );
+        // Hidden once only; later moves still re-place the flyout.
+        assert_eq!(
+            w.on_event(EVENT_OBJECT_LOCATIONCHANGE, "Flyout"),
+            Step {
+                place: true,
+                hide_bar: None
+            }
+        );
+        // Another window taking the foreground closes the watch.
+        w.on_event(EVENT_SYSTEM_FOREGROUND, "Chrome");
+        assert!(w.gone);
+    }
+
+    #[test]
+    fn flyout_hide_ends_the_watch_only_after_it_was_seen() {
+        let mut w = watch(None);
+        w.on_event(EVENT_OBJECT_HIDE, "Flyout");
+        assert!(!w.gone);
+        w.on_event(EVENT_OBJECT_SHOW, "Flyout");
+        w.on_event(EVENT_OBJECT_HIDE, "Flyout");
+        assert!(w.gone);
     }
 
     #[test]
