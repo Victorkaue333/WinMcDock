@@ -1,0 +1,2 @@
+# Referências de alta fidelidade
+Conceitos de Dock já produzidos, não capturas de implementação. Reflexos e brilho são ilustrativos, não obrigatórios. O container deve incluir apps e controles de sistema. Não há novos mockups de Control Center neste pacote.

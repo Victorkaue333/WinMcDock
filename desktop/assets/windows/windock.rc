@@ -1,0 +1,4 @@
+// Win32 resources embedded into windock.exe by build.rs (windres, GNU toolchain).
+// IDs are numeric to avoid needing <winuser.h>: 24 = RT_MANIFEST, 1 = process manifest.
+1 ICON "../brand/windock.ico"
+1 24 "windock.manifest"
