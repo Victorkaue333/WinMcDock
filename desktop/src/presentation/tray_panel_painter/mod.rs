@@ -19,6 +19,7 @@ use tiny_skia::{FillRule, Paint, Pixmap, Transform};
 
 use crate::config::Rgba;
 use crate::core::tray_panel::{InputLanguage, NetworkStatus, OutputDevice, signal_bars};
+use crate::presentation::tokens::contrast;
 use shapes::{rrect, solid};
 use text::{FontKind, Fonts};
 
@@ -106,6 +107,13 @@ impl PanelPalette {
     /// The Dock's theme and accent on an opaque card (the tooltip's material, fully opaque
     /// so text stays readable over any wallpaper).
     pub fn new(dark: bool, accent: Rgba) -> Self {
+        // White like Windows while it keeps 3:1; theme accents such as gold or pink need dark ink.
+        let (white, ink) = (c(255, 255, 255, 255), c(20, 20, 20, 255));
+        let on_accent = if contrast(white, accent) >= 3.0 {
+            white
+        } else {
+            ink
+        };
         if dark {
             Self {
                 card: c(36, 36, 40, 250),
@@ -114,7 +122,7 @@ impl PanelPalette {
                 text: c(245, 245, 245, 255),
                 secondary: c(168, 168, 168, 255),
                 accent,
-                on_accent: c(255, 255, 255, 255),
+                on_accent,
                 hover: c(255, 255, 255, 22),
                 pressed: c(255, 255, 255, 40),
                 track: c(255, 255, 255, 56),
@@ -129,7 +137,7 @@ impl PanelPalette {
                 text: c(25, 25, 25, 255),
                 secondary: c(89, 89, 89, 255),
                 accent,
-                on_accent: c(255, 255, 255, 255),
+                on_accent,
                 hover: c(0, 0, 0, 14),
                 pressed: c(0, 0, 0, 28),
                 track: c(0, 0, 0, 40),
@@ -865,6 +873,27 @@ fn fit_text(fonts: &mut Fonts, s: &str, px: f32, max_px: f32) -> String {
 mod tests {
     use super::*;
     use crate::core::tray_panel::WifiNetwork;
+
+    #[test]
+    fn knob_ink_reads_on_every_theme_accent() {
+        let blue = PanelPalette::new(true, c(0, 136, 245, 255));
+        assert_eq!(blue.on_accent, c(255, 255, 255, 255));
+        let gold = PanelPalette::new(true, c(246, 202, 104, 255));
+        assert_eq!(gold.on_accent, c(20, 20, 20, 255));
+        for dock_theme in crate::config::DockTheme::ALL {
+            let a = crate::config::Appearance {
+                dock_theme,
+                ..Default::default()
+            };
+            let t = crate::presentation::tokens::DockTokens::for_theme(
+                crate::config::Theme::Dark,
+                crate::config::Preset::default(),
+                &a,
+            );
+            let p = PanelPalette::new(t.dark, t.palette.accent);
+            assert!(contrast(p.on_accent, p.accent) >= 3.0, "{dock_theme:?}");
+        }
+    }
 
     fn langs() -> Vec<InputLanguage> {
         vec![

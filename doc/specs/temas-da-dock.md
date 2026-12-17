@@ -209,3 +209,4 @@ DESIGN §10 (tabela de temas), §16 (exceção do brilho) · PRD `RF-037` · CHA
 
 - `[PRECISA ESCLARECER: os nomes Orvalho, Ardósia, Lume, Âmbar, Linho, Névoa, Crepúsculo e Solstício ficam, ou o mantenedor prefere outros?]`
 - `[PRECISA ESCLARECER: o Solstício deve ganhar estrelas desenhadas no material (hoje é só gradiente + borda e brilho dourados)?]`
+- `[PRECISA ESCLARECER: escolher um cartão deve limpar a "Cor do fundo" salva? Hoje o tom escolhido continua por cima e o tema aparece chapado, diferente do cartão.]`

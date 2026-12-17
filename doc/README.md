@@ -78,7 +78,7 @@ Ainda não existem; nascem quando a fase correspondente for autorizada.
 | Pasta | Conteúdo |
 |---|---|
 | `desktop/` | Código Rust da aplicação (Fase 1) |
-| `doc/specs/` | Specs de feature |
+| `doc/specs/` | Specs de feature; a primeira já existe: [`specs/temas-da-dock.md`](specs/temas-da-dock.md) |
 | `doc/milestones/` | Um documento por fase ou milestone |
 | `doc/benchmarks/` | Relatórios de benchmark medidos |
 

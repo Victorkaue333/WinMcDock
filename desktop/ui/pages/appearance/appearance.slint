@@ -103,6 +103,13 @@ export component AppearancePage inherits VerticalLayout {
     private property <ThemeCard> card: Settings.theme-cards[Settings.dock-theme];
     private property <bool> border-on: Settings.border == -1 ? root.card.border : Settings.border == 1;
     private property <bool> glow-on: Settings.glow == -1 ? root.card.glow : Settings.glow == 1;
+    // A toggle assigns `checked` itself, which drops the binding; resync on theme change and Restaurar.
+    changed border-on => {
+        border-toggle.checked = self.border-on;
+    }
+    changed glow-on => {
+        glow-toggle.checked = self.glow-on;
+    }
     // 0 ponto, 1 linha, 2 desligado: `show-running` off wins over the style.
     private property <int> indicator-mode: Settings.show-running ? Settings.indicator-style : 2;
     // The segmented control assigns `selected` itself, which drops a binding; resync on outside changes.
@@ -230,7 +237,7 @@ export component AppearancePage inherits VerticalLayout {
             icon: "\u{E81E}";
             title: @tr("Borda");
             description: @tr("Contorno fino em volta da Dock.");
-            Toggle {
+            border-toggle := Toggle {
                 label: @tr("Borda");
                 checked: root.border-on;
                 toggled(on) => {
@@ -244,7 +251,7 @@ export component AppearancePage inherits VerticalLayout {
             icon: "\u{E706}";
             title: @tr("Brilho");
             description: @tr("Halo suave na cor de destaque em volta da Dock.");
-            Toggle {
+            glow-toggle := Toggle {
                 label: @tr("Brilho");
                 checked: root.glow-on;
                 toggled(on) => {

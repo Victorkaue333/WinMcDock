@@ -451,7 +451,7 @@ Valores iniciais do mantenedor (16/dez/2026), centralizados como tokens semânti
 | `color.graphite` · `color.silver` | `#20242A` · `#D8DFE7` | idem |
 
 - O azul aparece só em estado ativo, toggle, slider, foco e ação primária. Sem excesso de cor, gradiente, neon ou
-  sombra pesada.
+  sombra pesada. Exceção: na Dock, os temas da seção 10.1 (gradiente e brilho dos Especiais), escolhidos pelo usuário.
 - O vidro elaborado fica na Dock. O Control Center usa superfícies neutras opacas.
 
 ## 15. Control Center e componentes

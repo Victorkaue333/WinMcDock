@@ -158,8 +158,8 @@ impl ThemeSpec {
                 card_wall: [c(150, 164, 132, 255), c(98, 116, 96, 255)],
                 ..base
             },
-            // Névoa: light smoke, faint edge, no tiles. Just opaque enough that white text keeps
-            // 4.5:1 over a white wallpaper without a backing pill.
+            // Névoa: translucent smoke, faint edge, no tiles. Over a bright wallpaper the clock
+            // still gets a faint backing (about 13%); less fill would make it a dark block.
             DockTheme::Mist => Self {
                 fill: [c(40, 42, 48, 178), c(30, 32, 38, 190)],
                 border: [c(255, 255, 255, 64), c(255, 255, 255, 18)],
