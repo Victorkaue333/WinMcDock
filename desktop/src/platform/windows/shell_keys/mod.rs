@@ -19,11 +19,12 @@ use windows::Win32::UI::WindowsAndMessaging::{
     CHILDID_SELF, DispatchMessageW, EVENT_OBJECT_HIDE, EVENT_OBJECT_LOCATIONCHANGE,
     EVENT_OBJECT_SHOW, EVENT_SYSTEM_FOREGROUND, FindWindowW, GetClassNameW, GetForegroundWindow,
     GetWindowRect, IsWindowVisible, MSG, MsgWaitForMultipleObjects, OBJID_WINDOW, PM_REMOVE,
-    PeekMessageW, QS_ALLINPUT, SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOSIZE,
-    SWP_NOZORDER, SetWindowPos, ShowWindow, TranslateMessage, WINEVENT_OUTOFCONTEXT,
+    PeekMessageW, QS_ALLINPUT, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER,
+    SetWindowPos, ShowWindow, TranslateMessage, WINEVENT_OUTOFCONTEXT,
 };
 use windows::core::w;
 
+use super::taskbar::{self, FlyoutHold};
 use super::window_manager::last_os_error;
 use crate::platform::PlatformResult;
 
@@ -119,14 +120,17 @@ pub fn open_flyout_at(surface: ShellSurface, anchor: Option<FlyoutAnchor>) -> Pl
     let Some(class) = surface.flyout_class() else {
         return send(surface.chords()).map(|()| true);
     };
-    let bar = reveal_hidden_taskbar();
-    let opened = watch_flyout(class, anchor, bar, surface.chords());
-    if let Some(bar) = bar {
-        // SAFETY: hides the taskbar window we showed above; a stale handle makes it a no-op.
-        unsafe {
-            let _ = ShowWindow(bar, SW_HIDE);
-        }
-    }
+    // Only Win+B needs the taskbar; Quick Settings flyouts open without it.
+    let needs_bar = surface == ShellSurface::TrayOverflow;
+    let hold = needs_bar.then(FlyoutHold::start);
+    let bar = if needs_bar {
+        reveal_hidden_taskbar()
+    } else {
+        None
+    };
+    let opened = watch_flyout(class, anchor, bar, hold, surface.chords());
+    // Every exit (flyout closed, timeouts, keys refused) hides again.
+    taskbar::flyout_done(bar);
     opened
 }
 
@@ -157,6 +161,8 @@ struct Watch {
     bar: Option<HWND>,
     /// The taskbar took the foreground (Win+B landed): the next keys may go.
     tray_focused: bool,
+    /// Keeps the taskbar shown until the flyout has the focus.
+    hold: Option<FlyoutHold>,
 }
 
 /// What one WinEvent asks of the watch.
@@ -164,6 +170,8 @@ struct Watch {
 struct Step {
     place: bool,
     hide_bar: Option<HWND>,
+    /// The flyout has the focus: drop the hold on the taskbar.
+    release: bool,
 }
 
 impl Watch {
@@ -185,6 +193,7 @@ impl Watch {
                 return Step {
                     place: self.anchor.is_some(),
                     hide_bar: if up { self.bar.take() } else { None },
+                    release: up,
                 };
             }
             _ => {}
@@ -206,6 +215,7 @@ fn watch_flyout(
     class: &'static str,
     anchor: Option<FlyoutAnchor>,
     bar: Option<HWND>,
+    hold: Option<FlyoutHold>,
     chords: &[&[VIRTUAL_KEY]],
 ) -> PlatformResult<bool> {
     const APPEAR_MAX: Duration = Duration::from_secs(3);
@@ -220,6 +230,7 @@ fn watch_flyout(
             seen: false,
             gone: false,
             bar,
+            hold,
             // Already focused: Win+B raises no foreground event then.
             // SAFETY: read-only query of the foreground window.
             tray_focused: class_of(unsafe { GetForegroundWindow() }) == TASKBAR_CLASS,
@@ -305,11 +316,10 @@ unsafe extern "system" fn flyout_event(
     WATCH.with_borrow_mut(|w| {
         let Some(w) = w else { return };
         let step = w.on_event(event, &class_of(hwnd));
-        if let Some(bar) = step.hide_bar {
-            // SAFETY: hides the taskbar window this watch revealed; stale handle is a no-op.
-            unsafe {
-                let _ = ShowWindow(bar, SW_HIDE);
-            }
+        if step.release {
+            w.hold = None;
+            // Also hides a taskbar that was already shown before the click.
+            taskbar::flyout_done(step.hide_bar);
         }
         if let (true, Some(a)) = (step.place, w.anchor) {
             place(hwnd, a);
@@ -431,6 +441,7 @@ mod tests {
             gone: false,
             bar,
             tray_focused: false,
+            hold: None,
         }
     }
 
@@ -454,20 +465,27 @@ mod tests {
             w.on_event(EVENT_OBJECT_SHOW, "Flyout"),
             Step {
                 place: true,
-                hide_bar: None
+                hide_bar: None,
+                release: false
             }
         );
         assert!(w.seen);
+        // Focused: the taskbar is hidden and no longer held shown.
         assert_eq!(
-            w.on_event(EVENT_SYSTEM_FOREGROUND, "Flyout").hide_bar,
-            Some(bar)
+            w.on_event(EVENT_SYSTEM_FOREGROUND, "Flyout"),
+            Step {
+                place: true,
+                hide_bar: Some(bar),
+                release: true
+            }
         );
         // Hidden once only; later moves still re-place the flyout.
         assert_eq!(
             w.on_event(EVENT_OBJECT_LOCATIONCHANGE, "Flyout"),
             Step {
                 place: true,
-                hide_bar: None
+                hide_bar: None,
+                release: false
             }
         );
         // Another window taking the foreground closes the watch.

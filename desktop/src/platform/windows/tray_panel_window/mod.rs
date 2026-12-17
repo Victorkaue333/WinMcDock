@@ -25,11 +25,11 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, GWLP_USERDATA, GetCursorPos,
-    GetForegroundWindow, GetWindowLongPtrW, HWND_TOPMOST, IDC_ARROW, LoadCursorW, RegisterClassExW,
-    SW_HIDE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SetForegroundWindow, SetWindowLongPtrW,
-    SetWindowPos, ShowWindow, ULW_ALPHA, UpdateLayeredWindow, WA_INACTIVE, WM_ACTIVATE,
-    WM_CAPTURECHANGED, WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WNDCLASSEXW,
-    WS_EX_LAYERED, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+    GetForegroundWindow, GetWindowLongPtrW, HWND_TOPMOST, IDC_ARROW, IsWindowVisible, LoadCursorW,
+    RegisterClassExW, SW_HIDE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SetForegroundWindow,
+    SetWindowLongPtrW, SetWindowPos, ShowWindow, ULW_ALPHA, UpdateLayeredWindow, WA_INACTIVE,
+    WM_ACTIVATE, WM_CAPTURECHANGED, WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE,
+    WNDCLASSEXW, WS_EX_LAYERED, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 use windows::core::{PCWSTR, w};
 
@@ -238,8 +238,11 @@ pub fn foreground_window() -> isize {
 }
 
 /// Gives the foreground back to `hwnd` (the window that had it before the panel opened).
+/// Never to a hidden window: focusing the hidden taskbar (it keeps the foreground after its
+/// flyout closes) makes Explorer show it again under the "barra principal" mode.
 pub fn restore_foreground(hwnd: isize) {
-    if hwnd == 0 {
+    // SAFETY: read-only query; a stale handle reads as not visible.
+    if hwnd == 0 || !unsafe { IsWindowVisible(HWND(hwnd as *mut c_void)) }.as_bool() {
         return;
     }
     // SAFETY: a stale handle just fails; we are the foreground process, so it is allowed.

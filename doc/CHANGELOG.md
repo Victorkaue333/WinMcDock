@@ -192,6 +192,13 @@ binário nem pipeline. Nenhuma funcionalidade do produto foi implementada.
 
 ### Corrigido
 
+- Barra principal (ADR-020, 17/dez/2026): a barra do Windows voltava depois da seta "^" e de clicar em Rede (no log,
+  Rede sempre veio 1,6–5 s depois da seta). Causa provável, não medida: ao fechar o painel de ícones ocultos o foco
+  volta à barra oculta e o Explorer a reexibe depois do nosso último `SW_HIDE`; os painéis da pílula também podiam
+  devolver o foco a essa barra oculta. Agora o hook de WinEvents que já existe oculta de novo, no `EVENT_OBJECT_SHOW`,
+  qualquer barra que o Explorer reexibe enquanto o modo está ligado (menos enquanto a seta a segura até o painel ter
+  foco); toda saída da seta oculta pelo estado do modo, não só quando ela mesma revelou a barra; só o Win+B revela a
+  barra; e o foco nunca é devolvido a uma janela oculta. Motivo: o mantenedor via a barra nativa voltar sob a Dock.
 - Dock (RF-011, 17/dez/2026): a seta "^" com a barra nativa oculta deixava a barra do Windows visível durante todo o
   painel de ícones ocultos. Agora ela aparece só do Win+B até o painel receber o foco (~100 ms medidos; antes ~265 ms
   até abrir e depois o tempo todo): o Enter sai quando a barra recebe o foco (evento, não pausa fixa de 250 ms; sem o

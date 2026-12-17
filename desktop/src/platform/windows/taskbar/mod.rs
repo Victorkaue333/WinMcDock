@@ -15,6 +15,7 @@
 //! never from the UI thread.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, PoisonError, TryLockError};
 use std::time::{Duration, Instant};
 
@@ -23,7 +24,7 @@ use windows::Win32::UI::Shell::{
     ABM_GETSTATE, ABM_SETSTATE, ABS_AUTOHIDE, APPBARDATA, SHAppBarMessage,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    FindWindowExW, FindWindowW, IsWindowVisible, SW_HIDE, SW_SHOWNA, ShowWindow,
+    FindWindowExW, FindWindowW, GetClassNameW, IsWindowVisible, SW_HIDE, SW_SHOWNA, ShowWindow,
 };
 use windows::core::w;
 
@@ -46,6 +47,77 @@ struct Active {
 }
 
 static ACTIVE: Mutex<Option<Active>> = Mutex::new(None);
+
+/// Hidden-icons flyouts that need the taskbar up until they take the focus (`FlyoutHold`).
+static FLYOUT_HOLDS: AtomicUsize = AtomicUsize::new(0);
+
+/// While alive, nothing here hides the taskbar: Win+B and its flyout need it shown. Drop it
+/// once the flyout has the focus or the attempt ended, then call [`flyout_done`].
+#[derive(Debug)]
+pub struct FlyoutHold(());
+
+impl FlyoutHold {
+    pub fn start() -> Self {
+        FLYOUT_HOLDS.fetch_add(1, Ordering::SeqCst);
+        FlyoutHold(())
+    }
+}
+
+impl Drop for FlyoutHold {
+    fn drop(&mut self) {
+        FLYOUT_HOLDS.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// A flyout attempt ended (its hold already dropped). While the "barra principal" mode
+/// hides the taskbar, every taskbar is hidden again, also one shown before the attempt;
+/// otherwise only `revealed`, the one it showed. Nothing while a newer flyout holds it.
+pub fn flyout_done(revealed: Option<HWND>) {
+    if FLYOUT_HOLDS.load(Ordering::SeqCst) > 0 {
+        return;
+    }
+    if hiding_windows() {
+        hide_trays();
+    } else if let Some(bar) = revealed {
+        // SAFETY: the taskbar window the flyout showed; a stale handle only makes it fail.
+        let _ = unsafe { ShowWindow(bar, SW_HIDE) };
+    }
+}
+
+/// `EVENT_OBJECT_SHOW` from the platform thread's WinEvent hook: Explorer re-showed one of
+/// its taskbars (focus handed back to it, a flyout dismissed, an AppBar change) while we
+/// hide them. Hidden again at once, instead of waiting for the next AppBar notification.
+pub fn on_window_shown(hwnd: HWND) {
+    if !hiding_windows() {
+        return;
+    }
+    let mut buf = [0u16; 32];
+    // SAFETY: read-only query; the buffer is valid for its whole length.
+    let len = unsafe { GetClassNameW(hwnd, &mut buf) };
+    let class = String::from_utf16_lossy(&buf[..len.max(0) as usize]);
+    if is_tray_class(&class) {
+        tracing::debug!(class, "taskbar re-shown by Explorer; hidden again");
+        // SAFETY: a taskbar window just reported shown; a stale handle only makes it fail.
+        let _ = unsafe { ShowWindow(hwnd, SW_HIDE) };
+    }
+}
+
+fn is_tray_class(class: &str) -> bool {
+    matches!(class, "Shell_TrayWnd" | "Shell_SecondaryTrayWnd")
+}
+
+/// Window layer active and no flyout holding the taskbar. `try_lock`: never waits.
+fn hiding_windows() -> bool {
+    let hid = match ACTIVE.try_lock() {
+        Ok(slot) => slot.as_ref().is_some_and(|a| a.hid_windows),
+        Err(_) => false,
+    };
+    may_hide(hid, FLYOUT_HOLDS.load(Ordering::SeqCst))
+}
+
+fn may_hide(hid_windows: bool, flyout_holds: usize) -> bool {
+    hid_windows && flyout_holds == 0
+}
 
 /// Restores the native taskbar when dropped. Keep it alive while the taskbar should stay hidden.
 #[derive(Debug)]
@@ -182,6 +254,10 @@ fn apply(original: u32, hide_windows: bool) -> PlatformResult<()> {
 }
 
 fn hide_trays() {
+    // The flyout's own exit calls `flyout_done`, so nothing is left shown.
+    if FLYOUT_HOLDS.load(Ordering::SeqCst) > 0 {
+        return;
+    }
     for hwnd in trays() {
         if is_visible(hwnd) {
             // SAFETY: `hwnd` came from FindWindow*; a stale handle only makes the call fail.
@@ -378,6 +454,15 @@ mod tests {
     #[test]
     fn repair_without_state_file_touches_nothing() {
         assert!(!repair_native_taskbar(&temp_file("absent")).unwrap());
+    }
+
+    #[test]
+    fn rehides_only_while_hiding_and_no_flyout_holds() {
+        assert!(may_hide(true, 0));
+        assert!(!may_hide(false, 0), "nothing hidden by us: never hide");
+        assert!(!may_hide(true, 1), "a flyout needs the taskbar shown");
+        assert!(is_tray_class("Shell_TrayWnd") && is_tray_class("Shell_SecondaryTrayWnd"));
+        assert!(!is_tray_class("TopLevelWindowForOverflowXamlIsland"));
     }
 
     #[test]

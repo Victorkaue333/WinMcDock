@@ -14,10 +14,10 @@ use windows::Win32::UI::Shell::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreatePopupMenu, DestroyMenu, GetForegroundWindow, GetSystemMetrics, HICON, HMENU,
-    IDI_APPLICATION, IMAGE_ICON, LR_SHARED, LoadIconW, LoadImageW, MENU_ITEM_FLAGS, MF_CHECKED,
-    MF_GRAYED, MF_SEPARATOR, MF_STRING, PostMessageW, SM_CXSMICON, SM_CYSMICON,
-    SetForegroundWindow, TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenuEx, WM_APP,
-    WM_CONTEXTMENU, WM_NULL,
+    IDI_APPLICATION, IMAGE_ICON, IsWindowVisible, LR_SHARED, LoadIconW, LoadImageW,
+    MENU_ITEM_FLAGS, MF_CHECKED, MF_GRAYED, MF_SEPARATOR, MF_STRING, PostMessageW, SM_CXSMICON,
+    SM_CYSMICON, SetForegroundWindow, TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON,
+    TrackPopupMenuEx, WM_APP, WM_CONTEXTMENU, WM_NULL,
 };
 use windows::core::{HSTRING, PCWSTR};
 
@@ -336,7 +336,12 @@ pub(super) fn show_context_menu(
     let picked = track(hwnd, menu, x, y).map(|id| id - 1);
     // SAFETY: plain queries; handing the foreground back is allowed while we hold it.
     unsafe {
-        if GetForegroundWindow() == hwnd && !before.is_invalid() && before != hwnd {
+        // Not to a hidden window (the hidden taskbar would be shown again).
+        if GetForegroundWindow() == hwnd
+            && !before.is_invalid()
+            && before != hwnd
+            && IsWindowVisible(before).as_bool()
+        {
             let _ = SetForegroundWindow(before);
         }
     }

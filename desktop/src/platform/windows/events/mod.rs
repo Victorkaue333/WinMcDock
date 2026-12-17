@@ -18,7 +18,7 @@ use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWi
 use windows::Win32::UI::WindowsAndMessaging::{
     CHILDID_SELF, CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW,
     EVENT_OBJECT_CLOAKED, EVENT_OBJECT_CREATE, EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE,
-    EVENT_OBJECT_NAMECHANGE, EVENT_OBJECT_UNCLOAKED, EVENT_SYSTEM_FOREGROUND,
+    EVENT_OBJECT_NAMECHANGE, EVENT_OBJECT_SHOW, EVENT_OBJECT_UNCLOAKED, EVENT_SYSTEM_FOREGROUND,
     EVENT_SYSTEM_MINIMIZEEND, EVENT_SYSTEM_MINIMIZESTART, GetForegroundWindow, GetMessageW, MSG,
     OBJID_WINDOW, PBT_APMRESUMEAUTOMATIC, PostMessageW, PostQuitMessage, RegisterClassW,
     RegisterWindowMessageW, TranslateMessage, WINDOW_STYLE, WINEVENT_OUTOFCONTEXT, WM_APP,
@@ -293,6 +293,10 @@ unsafe extern "system" fn win_event_proc(
     if event == EVENT_OBJECT_DESTROY {
         reconcile(hwnd, true);
         return;
+    }
+    if event == EVENT_OBJECT_SHOW {
+        // "Barra principal" (ADR-020): Explorer re-shows its hidden taskbar on its own.
+        super::taskbar::on_window_shown(hwnd);
     }
     if event == EVENT_OBJECT_NAMECHANGE
         && !TRACKED.with_borrow(|t| t.contains(&window_id(hwnd)))
