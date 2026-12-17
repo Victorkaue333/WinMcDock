@@ -109,6 +109,8 @@ pub struct IslandPalette {
     pub placeholder: Rgba,
     pub chip: Rgba,
     pub chip_text: Rgba,
+    /// Microphone-in-use dot.
+    pub mic: Rgba,
 }
 
 const fn c(r: u8, g: u8, b: u8, a: u8) -> Rgba {
@@ -129,6 +131,7 @@ pub const P: IslandPalette = IslandPalette {
     placeholder: c(40, 40, 40, 255),
     chip: c(255, 176, 64, 36),
     chip_text: c(255, 196, 112, 255),
+    mic: c(255, 92, 72, 255),
 };
 
 /// Raw font files read by `application` (nothing embedded): Segoe UI regular and bold.
@@ -223,8 +226,8 @@ impl LevelBars {
     }
 }
 
-/// Tallest card: media plus notices with a chip.
-const MAX_CARD_H: f32 = M.card_h + M.chip_h + M.row_gap + M.footer_h + M.inset;
+/// Tallest card: media, notices with a chip and the microphone row.
+const MAX_CARD_H: f32 = M.card_h + M.chip_h + M.row_gap + M.footer_h + M.inset + M.toast_h;
 
 /// Frame size in physical pixels for a monitor scale.
 pub fn frame_size(scale: f32) -> (u32, u32) {
@@ -241,13 +244,16 @@ pub struct Content {
     pub media: bool,
     /// `Some((has_chip, can_open))` when the notices part is shown.
     pub notices: Option<(bool, bool)>,
+    /// An app is using the microphone: one more row at the bottom of the card.
+    pub mic: bool,
 }
 
 impl Content {
-    pub fn new(media: bool, notices: Option<&NoticesView>) -> Self {
+    pub fn new(media: bool, notices: Option<&NoticesView>, mic: bool) -> Self {
         Self {
             media,
             notices: notices.map(|n| (n.latest.is_some(), n.can_open && n.latest.is_some())),
+            mic,
         }
     }
 
@@ -289,6 +295,8 @@ struct Layout {
     content: Content,
     /// Top of the notices part.
     notices_y: f32,
+    /// Centre line of the microphone row of the card.
+    mic_y: f32,
 }
 
 impl Layout {
@@ -313,23 +321,28 @@ impl Layout {
         let notices_h = content.notices.map_or(0.0, |(chip, _)| {
             notices_top + if chip { M.chip_h + M.row_gap } else { 0.0 } + M.footer_h + M.inset
         });
+        let base_h = media_h + notices_h;
+        let mic_h = if content.mic { M.toast_h } else { 0.0 };
         let card = if content.expandable() {
             Rect {
                 x: M.margin * s,
                 y: M.margin * s,
                 w: M.card_w * s,
-                h: (media_h + notices_h) * s,
+                h: (base_h + mic_h) * s,
             }
         } else {
             pill
         };
         let notices_y = card.y + (media_h + notices_top) * s;
+        // The row eats half of the previous part's bottom inset and keeps the other half.
+        let mic_y = card.y + (base_h - M.inset / 2.0 + M.toast_h / 2.0) * s;
         Self {
             s,
             pill,
             card,
             content,
             notices_y,
+            mic_y,
         }
     }
 
@@ -472,8 +485,12 @@ pub struct IslandScene<'a> {
     pub media: Option<&'a MediaSnapshot>,
     /// `None`: no notices part in the card.
     pub notices: Option<&'a NoticesView>,
-    /// Transient notice line ("App · title") and its 0..=1 growth.
+    /// Transient line ("App · title" or the microphone line) and its 0..=1 growth.
     pub toast: Option<(&'a str, f32)>,
+    /// The transient line is the microphone's (red dot instead of the accent one).
+    pub toast_mic: bool,
+    /// "App · gravando": an app is using the microphone (persistent dot, card row).
+    pub mic: Option<&'a str>,
     /// Already extrapolated to "now" by the caller.
     pub position: Duration,
     pub morph: f32,
@@ -551,7 +568,7 @@ impl IslandPainter {
             cover: self.cover.as_ref(),
             lay: Layout::new(
                 scene.scale,
-                Content::new(scene.media.is_some(), scene.notices),
+                Content::new(scene.media.is_some(), scene.notices, scene.mic.is_some()),
                 scene.toast.map_or(0.0, |(_, k)| k),
             ),
             scene,
@@ -737,18 +754,38 @@ impl Ctx<'_> {
             let cy = r.y + line_h / 2.0 + 1.0 * s;
             let px = M.app_font * s;
             let x0 = r.x + 16.0 * s;
-            self.circle(x0, cy, 3.0 * s, fade(P.accent, k));
+            let dot = if self.scene.toast_mic {
+                P.mic
+            } else {
+                P.accent
+            };
+            self.circle(x0, cy, 3.0 * s, fade(dot, k));
             let t = ellipsize(self.fonts, FontKind::Text, text, px, r.w - 40.0 * s);
             let base = self.baseline(cy, px);
             self.text(FontKind::Text, &t, x0 + 10.0 * s, base, px, fade(P.text, k));
         }
-        let Some(media) = self.scene.media else {
-            return; // idle pill: the bare capsule
-        };
         // The media line sits at the bottom of the (possibly grown) pill.
         let r = Rect {
             y: r.y + r.h - M.pill_h * s,
             h: M.pill_h * s,
+            ..r
+        };
+        // Persistent microphone dot at the left edge; the media line moves right of it.
+        // Without media a transient line fills the pill and already starts with a dot.
+        let dot =
+            self.scene.mic.is_some() && (self.scene.media.is_some() || self.scene.toast.is_none());
+        let mic_w = if dot {
+            self.circle(r.x + 11.0 * s, r.y + r.h / 2.0, 3.5 * s, fade(P.mic, k));
+            12.0 * s
+        } else {
+            0.0
+        };
+        let Some(media) = self.scene.media else {
+            return; // idle pill: the bare capsule
+        };
+        let r = Rect {
+            x: r.x + mic_w,
+            w: r.w - mic_w,
             ..r
         };
         let pad = (M.pill_h - M.pill_cover) / 2.0 * s;
@@ -774,6 +811,16 @@ impl Ctx<'_> {
         }
         if let Some(n) = self.scene.notices {
             self.notices_content(n, k);
+        }
+        if let Some(line) = self.scene.mic {
+            let (s, cy) = (self.lay.s, self.lay.mic_y);
+            let x0 = self.lay.card.x + M.inset * s;
+            self.circle(x0 + 4.0 * s, cy, 3.5 * s, fade(P.mic, k));
+            let px = M.artist_font * s;
+            let max_w = self.lay.card.w - 2.0 * M.inset * s - 14.0 * s;
+            let t = ellipsize(self.fonts, FontKind::Text, line, px, max_w);
+            let base = self.baseline(cy, px);
+            self.text(FontKind::Text, &t, x0 + 14.0 * s, base, px, fade(P.text, k));
         }
     }
 

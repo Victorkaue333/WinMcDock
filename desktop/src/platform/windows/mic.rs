@@ -16,6 +16,9 @@ use windows::Win32::Media::Audio::{
     IAudioSessionNotification, IAudioSessionNotification_Impl, IMMDeviceEnumerator,
     IMMNotificationClient, IMMNotificationClient_Impl, MMDeviceEnumerator, eCapture,
 };
+use windows::Win32::Storage::FileSystem::{
+    GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW,
+};
 use windows::Win32::System::Com::{
     CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree,
     CoUninitialize,
@@ -237,11 +240,54 @@ fn active_app(ctl: &IAudioSessionControl, skip_pid: Option<u32>) -> Option<MicAp
     } else {
         process_image_path(pid)
     };
-    let session_name = session_display_name(ctl);
-    Some(MicApp {
-        name: app_name(&session_name, exe.as_deref()),
-        exe,
-    })
+    // The exe's own description ("Google Chrome") beats the session name and the file stem.
+    let name = exe
+        .as_deref()
+        .and_then(file_description)
+        .unwrap_or_else(|| app_name(&session_display_name(ctl), exe.as_deref()));
+    Some(MicApp { name, exe })
+}
+
+/// `FileDescription` from the exe's version resource, in its first declared language.
+fn file_description(path: &str) -> Option<String> {
+    let wide: Vec<u16> = path.encode_utf16().chain([0]).collect();
+    let file = PCWSTR(wide.as_ptr());
+    // SAFETY: `file` is NUL-terminated and outlives both calls; `data` is sized by the first
+    // call and only read through `VerQueryValueW`, whose out pointers point into `data`.
+    unsafe {
+        let size = GetFileVersionInfoSizeW(file, None);
+        if size == 0 {
+            return None;
+        }
+        let mut data = vec![0u8; size as usize];
+        GetFileVersionInfoW(file, None, size, data.as_mut_ptr().cast()).ok()?;
+        let query = |sub: &str| -> Option<(*const u16, u32)> {
+            let sub: Vec<u16> = sub.encode_utf16().chain([0]).collect();
+            let (mut ptr, mut len) = (std::ptr::null_mut(), 0u32);
+            VerQueryValueW(
+                data.as_ptr().cast(),
+                PCWSTR(sub.as_ptr()),
+                &mut ptr,
+                &mut len,
+            )
+            .as_bool()
+            .then_some((ptr as *const u16, len))
+            .filter(|(p, l)| !p.is_null() && *l > 0)
+        };
+        // First (language, code page) pair; 0409/04B0 (US English, Unicode) when absent.
+        let lang = query(r"\VarFileInfo\Translation")
+            .filter(|(_, l)| *l >= 4)
+            .map(|(p, _)| (*p, *p.add(1)))
+            .unwrap_or((0x0409, 0x04B0));
+        let (p, len) = query(&format!(
+            r"\StringFileInfo\{:04x}{:04x}\FileDescription",
+            lang.0, lang.1
+        ))?;
+        // `len` counts UTF-16 units, including the terminating NUL.
+        let text = String::from_utf16_lossy(std::slice::from_raw_parts(p, len as usize));
+        let text = text.trim_end_matches('\0').trim();
+        (!text.is_empty()).then(|| text.to_owned())
+    }
 }
 
 fn session_display_name(ctl: &IAudioSessionControl) -> String {
@@ -445,6 +491,17 @@ mod tests {
     }
 
     /// Prints the real snapshot, then idles 10 s with the watch registered (CPU, working set).
+    #[test]
+    fn exe_description_from_version_resource() {
+        let windir = std::env::var("WINDIR").unwrap_or_else(|_| r"C:\Windows".into());
+        let d = file_description(&format!(r"{windir}\explorer.exe"));
+        assert!(
+            d.is_some_and(|d| !d.is_empty()),
+            "explorer.exe has a FileDescription"
+        );
+        assert_eq!(file_description(r"C:\no\such\file.exe"), None);
+    }
+
     #[test]
     #[ignore = "reads the real capture sessions and idles 10 s; run with --ignored --nocapture"]
     fn real_mic_snapshot_and_idle_cost() {

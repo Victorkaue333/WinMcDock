@@ -430,6 +430,8 @@ mod tests {
                 media: Some(&media),
                 notices: None,
                 toast: None,
+                toast_mic: false,
+                mic: None,
                 position: Duration::ZERO,
                 morph: 0.0,
                 hover: None,

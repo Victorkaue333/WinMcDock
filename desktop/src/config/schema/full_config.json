@@ -53,7 +53,8 @@
     "enabled": true,
     "show_media": true,
     "always_show": false,
-    "show_notifications": true
+    "show_notifications": true,
+    "show_mic": false
   },
   "windows": {
     "click_minimizes": true,

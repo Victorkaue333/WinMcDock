@@ -1,4 +1,4 @@
-//! Mídia (the island, RF-033): on/off, media, always shown and notifications.
+//! Mídia (the island, RF-033): on/off, media, always shown, notifications and microphone.
 
 use super::super::ui::Settings;
 use crate::config::Config;
@@ -9,6 +9,7 @@ pub struct MediaPage {
     pub island_show_media: bool,
     pub island_always_show: bool,
     pub island_show_notifications: bool,
+    pub island_show_mic: bool,
 }
 
 impl MediaPage {
@@ -18,6 +19,7 @@ impl MediaPage {
             island_show_media: c.island.show_media,
             island_always_show: c.island.always_show,
             island_show_notifications: c.island.show_notifications,
+            island_show_mic: c.island.show_mic,
         }
     }
 
@@ -26,6 +28,7 @@ impl MediaPage {
         c.island.show_media = self.island_show_media;
         c.island.always_show = self.island_always_show;
         c.island.show_notifications = self.island_show_notifications;
+        c.island.show_mic = self.island_show_mic;
     }
 
     pub(crate) fn read(s: &Settings) -> Self {
@@ -34,6 +37,7 @@ impl MediaPage {
             island_show_media: s.get_island_show_media(),
             island_always_show: s.get_island_always_show(),
             island_show_notifications: s.get_island_show_notifications(),
+            island_show_mic: s.get_island_show_mic(),
         }
     }
 
@@ -42,5 +46,6 @@ impl MediaPage {
         s.set_island_show_media(self.island_show_media);
         s.set_island_always_show(self.island_always_show);
         s.set_island_show_notifications(self.island_show_notifications);
+        s.set_island_show_mic(self.island_show_mic);
     }
 }

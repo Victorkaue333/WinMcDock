@@ -23,6 +23,7 @@ use tracing::{debug, error, info, warn};
 use crate::animation::motion::{ReducedMagnify, ReducedMotion, ease_out_cubic};
 use crate::config::Config;
 use crate::core::media::MediaSnapshot;
+use crate::core::mic::{MicActivity, mic_line};
 use crate::core::notice;
 use crate::core::{BgraFrame, LaunchTarget, RgbaImage};
 use crate::platform::windows::WindowsPlatform;
@@ -30,6 +31,7 @@ use crate::platform::windows::audio::PeakMeter;
 use crate::platform::windows::island_window::IslandWindow;
 use crate::platform::windows::launcher::shell_open;
 use crate::platform::windows::media::{self, MediaWatch};
+use crate::platform::windows::mic::{MicWatch, watch_mic};
 use crate::platform::windows::notifications::{self, Notice};
 use crate::platform::{
     AppLauncher, DisplayProvider, DockSurface, PhysicalRect, PointerButton, SurfaceInput,
@@ -49,6 +51,8 @@ const TICK: Duration = Duration::from_millis(500);
 const EQ_FRAME: Duration = Duration::from_millis(66);
 /// How long a new notice stays on the pill.
 const TOAST_SHOW: Duration = Duration::from_secs(3);
+/// How long the full microphone line stays before shrinking to the dot.
+const MIC_SHOW: Duration = Duration::from_secs(4);
 /// Notification poll period, approved by the maintainer as an ADR-007 exception.
 const NOTICE_POLL: Duration = Duration::from_secs(5);
 
@@ -82,6 +86,22 @@ fn background(name: &str, f: impl FnOnce() + Send + 'static) {
     }
 }
 
+/// A full-screen window covers the primary monitor (`true`) or no longer does. Kept apart
+/// from `quiet`, which only the notices poller writes.
+pub(super) fn set_full_screen(on: bool) {
+    with_island(move |i| {
+        if i.full_screen != on {
+            i.full_screen = on;
+            i.refresh();
+        }
+    });
+}
+
+/// Either full-screen source hides the island, whatever it has to show.
+fn on_screen(quiet: bool, full_screen: bool, has_content: bool) -> bool {
+    !quiet && !full_screen && has_content
+}
+
 /// Starts, updates or removes the island for `cfg`. Idempotent; call at startup, after every
 /// config change and after system settings change. UI thread only. The island keeps its
 /// own dark material whatever the theme, so `_system_light` is unused.
@@ -91,8 +111,9 @@ pub(super) fn apply(cfg: &Config, _system_light: bool, system_reduced: bool) {
         show_media: c.show_media,
         always_show: c.always_show,
         show_notifications: c.show_notifications,
+        show_mic: c.show_mic,
     };
-    let want = c.enabled && (c.show_media || c.always_show || c.show_notifications);
+    let want = c.enabled && (c.show_media || c.always_show || c.show_notifications || c.show_mic);
     let reduced = !ReducedMotion::from(cfg.animations.reduce_motion)
         .resolve(system_reduced, ReducedMagnify::Snap)
         .bounce;
@@ -111,10 +132,10 @@ pub(super) fn apply(cfg: &Config, _system_light: bool, system_reduced: bool) {
                 }
                 info!("island off");
             }
-            (Some(i), true) => i.configure(settings, reduced),
+            (Some(i), true) => i.configure(settings, reduced, false),
             (None, true) => match Island::new(reduced) {
                 Ok(mut i) => {
-                    i.configure(settings, reduced);
+                    i.configure(settings, reduced, true);
                     *slot = Some(i);
                 }
                 Err(e) => warn!(error = %e, "island unavailable"),
@@ -146,6 +167,23 @@ struct Settings {
     show_media: bool,
     always_show: bool,
     show_notifications: bool,
+    show_mic: bool,
+}
+
+/// Subscribes to microphone use from a worker (`watch_mic` waits for its thread to start).
+fn start_mic_watch() {
+    background("island-mic-start", || {
+        match watch_mic(|a| post(move |i| i.on_mic(&a))) {
+            Ok(w) => post(move |i| {
+                if i.settings.show_mic {
+                    i.mic_watch = Some(w);
+                } else {
+                    background("island-mic-stop", move || drop(w));
+                }
+            }),
+            Err(e) => warn!(error = %e, "microphone activity unavailable"),
+        }
+    });
 }
 
 /// Pointer state of the island; pure, so its transitions are tested without a window.
@@ -196,6 +234,8 @@ struct Island {
     shown: bool,
     /// A full-screen app owns the screen: hidden, nothing animates.
     quiet: bool,
+    /// A window covers the primary monitor (the shell's per-monitor check): hidden.
+    full_screen: bool,
     poller: Option<NoticePoller>,
     /// Recent notices, from the last poll; `None` while notices are off or unreadable.
     notices: Option<NoticesView>,
@@ -206,6 +246,13 @@ struct Island {
     toast_k: f32,
     toast_anim: Option<(Instant, f32, f32)>,
     toast_timer: Timer,
+    /// The transient line is the microphone's.
+    toast_mic: bool,
+    mic_watch: Option<MicWatch>,
+    /// "App · gravando" while an app uses the microphone.
+    mic: Option<String>,
+    /// The pointer is over the window (the first move re-shows the microphone line).
+    pointer_in: bool,
     reduced: bool,
     force_expanded: bool,
     phase: Phase,
@@ -245,6 +292,7 @@ impl Island {
             media: None,
             shown: false,
             quiet: false,
+            full_screen: false,
             poller: None,
             notices: None,
             notice_app: None,
@@ -252,6 +300,10 @@ impl Island {
             toast_k: 0.0,
             toast_anim: None,
             toast_timer: Timer::default(),
+            toast_mic: false,
+            mic_watch: None,
+            mic: None,
+            pointer_in: false,
             reduced,
             force_expanded,
             phase: Phase::Collapsed,
@@ -282,7 +334,8 @@ impl Island {
     }
 
     /// Applies the `island` settings live; the first call (from all-off) starts the sources.
-    fn configure(&mut self, settings: Settings, reduced: bool) {
+    /// `initial`: the island was just created (app start or turned on), not a toggle.
+    fn configure(&mut self, settings: Settings, reduced: bool, initial: bool) {
         let old = std::mem::replace(&mut self.settings, settings);
         if settings.show_media != old.show_media {
             if settings.show_media {
@@ -297,6 +350,9 @@ impl Island {
         }
         if settings.show_notifications != old.show_notifications {
             if settings.show_notifications {
+                if !initial {
+                    ask_notification_access();
+                }
                 self.poller = NoticePoller::start();
             } else {
                 self.poller = None;
@@ -306,18 +362,42 @@ impl Island {
                 self.set_toast_off();
             }
         }
+        if settings.show_mic != old.show_mic {
+            if settings.show_mic {
+                start_mic_watch();
+            } else {
+                if let Some(w) = self.mic_watch.take() {
+                    background("island-mic-stop", move || drop(w));
+                }
+                self.mic = None;
+                if self.toast_mic {
+                    self.set_toast_off();
+                }
+            }
+        }
         self.reduced = reduced;
         self.refresh();
     }
 
-    /// On screen when something is playing, a notice is showing, or "always show" is on;
-    /// never while a full-screen app owns the screen.
+    /// On screen when something is playing, a notice is showing, an app uses the microphone
+    /// or "always show" is on; never while a full-screen app owns the screen.
     fn visible(&self) -> bool {
-        !self.quiet && (self.media.is_some() || self.toast.is_some() || self.settings.always_show)
+        on_screen(
+            self.quiet,
+            self.full_screen,
+            self.media.is_some()
+                || self.toast.is_some()
+                || self.mic.is_some()
+                || self.settings.always_show,
+        )
     }
 
     fn content(&self) -> Content {
-        Content::new(self.media.is_some(), self.notices.as_ref())
+        Content::new(
+            self.media.is_some(),
+            self.notices.as_ref(),
+            self.mic.is_some(),
+        )
     }
 
     /// Shows or hides for the current state, sets the timers, repaints.
@@ -354,6 +434,9 @@ impl Island {
         }
         if let Some(w) = self.watch.take() {
             background("island-watch-stop", move || drop(w));
+        }
+        if let Some(w) = self.mic_watch.take() {
+            background("island-mic-stop", move || drop(w));
         }
     }
 
@@ -415,11 +498,43 @@ impl Island {
         if !self.settings.show_notifications || self.quiet {
             return;
         }
+        self.show_line(text, false, TOAST_SHOW);
+    }
+
+    fn on_mic(&mut self, activity: &MicActivity) {
+        if !self.settings.show_mic {
+            return; // late event from a watch being stopped
+        }
+        let line = mic_line(activity);
+        if line == self.mic {
+            return;
+        }
+        let names: Vec<&str> = activity.apps.iter().map(|a| a.name.as_str()).collect();
+        debug!(apps = ?names, "microphone use changed");
+        self.mic = line;
+        match self.mic.clone() {
+            Some(text) => self.show_mic_line(text),
+            None if self.toast_mic => self.set_toast_off(),
+            None => {}
+        }
+        self.refresh();
+    }
+
+    /// The full microphone line, unless a notice is on the pill now.
+    fn show_mic_line(&mut self, text: String) {
+        if self.quiet || (self.toast.is_some() && !self.toast_mic) {
+            return;
+        }
+        self.show_line(text, true, MIC_SHOW);
+    }
+
+    /// Puts a transient line on the pill for `show`, growing it in.
+    fn show_line(&mut self, text: String, mic: bool, show: Duration) {
         self.toast = Some(text);
-        self.toast_timer
-            .start(TimerMode::SingleShot, TOAST_SHOW, || {
-                with_island(|i| i.animate_toast(0.0))
-            });
+        self.toast_mic = mic;
+        self.toast_timer.start(TimerMode::SingleShot, show, || {
+            with_island(|i| i.animate_toast(0.0))
+        });
         self.refresh();
         self.animate_toast(1.0);
     }
@@ -427,6 +542,7 @@ impl Island {
     fn set_toast_off(&mut self) {
         self.toast_timer.stop();
         (self.toast, self.toast_k, self.toast_anim) = (None, 0.0, None);
+        self.toast_mic = false;
     }
 
     /// Grows (1) or shrinks (0) the pill's notice line; at 0 the notice is gone.
@@ -482,12 +598,19 @@ impl Island {
         let expandable = self.content().expandable();
         match input {
             SurfaceInput::Move { x, y } => {
+                if !std::mem::replace(&mut self.pointer_in, true)
+                    && self.toast.is_none()
+                    && let Some(text) = self.mic.clone()
+                {
+                    self.show_mic_line(text);
+                }
                 if expandable {
                     self.event(Ev::Enter);
                 }
                 self.set_hover(self.button_at(x, y));
             }
             SurfaceInput::Leave => {
+                self.pointer_in = false;
                 self.pressed = None;
                 self.set_hover(None);
                 self.event(Ev::Leave);
@@ -690,6 +813,8 @@ impl Island {
             media,
             notices: self.notices.as_ref(),
             toast: self.toast.as_deref().map(|t| (t, self.toast_k)),
+            toast_mic: self.toast_mic,
+            mic: self.mic.as_deref(),
             position: media.map_or(Duration::ZERO, |m| m.position_now(SystemTime::now())),
             morph: self.morph,
             hover: self.hover,
@@ -762,6 +887,20 @@ impl MeterWorker {
 impl Drop for MeterWorker {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Relaxed);
+    }
+}
+
+/// Asks Windows for notification access when the user turns notices on and it is not
+/// allowed yet. Fire and forget: the poll picks up the answer on its next read.
+fn ask_notification_access() {
+    match notifications::notification_access() {
+        Ok(notifications::NotificationAccess::Allowed) => {}
+        Ok(_) => {
+            if let Err(e) = notifications::ask_notification_access() {
+                warn!(error = %e, "could not ask for notification access");
+            }
+        }
+        Err(e) => debug!(error = %e, "notification access state unknown"),
     }
 }
 
@@ -888,6 +1027,14 @@ fn load_fonts() -> std::io::Result<IslandFonts> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn either_full_screen_source_hides_the_island() {
+        assert!(on_screen(false, false, true));
+        assert!(!on_screen(true, false, true));
+        assert!(!on_screen(false, true, true));
+        assert!(!on_screen(false, false, false));
+    }
 
     fn run(evs: &[Ev]) -> Phase {
         evs.iter().fold(Phase::Collapsed, |p, e| p.step(*e))

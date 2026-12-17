@@ -70,6 +70,15 @@ pub fn request_notification_access(
     }
 }
 
+/// Starts a consent request (may show a Windows prompt) without waiting for the answer.
+/// UI thread: `RequestAccessAsync` must be called from it.
+pub fn ask_notification_access() -> PlatformResult<()> {
+    listener()?
+        .RequestAccessAsync()
+        .map(drop)
+        .map_err(os_err("UserNotificationListener::RequestAccessAsync"))
+}
+
 /// Display name of the source app of each current toast. Needs `Allowed`. Blocking.
 pub fn toast_app_names() -> PlatformResult<Vec<String>> {
     let read = || -> windows::core::Result<Vec<String>> {
@@ -225,6 +234,55 @@ mod tests {
             count.load(std::sync::atomic::Ordering::Relaxed)
         );
         drop(w);
+    }
+
+    /// The island's poll for 60 s (12 reads, every 5 s, plus the full-screen query), with this
+    /// process's CPU time and working set. Counts only; no notice content is printed.
+    #[test]
+    #[ignore = "reads the real notification center for 60 s; run with --ignored --nocapture"]
+    fn real_poll_cost_60s() {
+        use windows::Win32::Foundation::FILETIME;
+        use windows::Win32::System::ProcessStatus::{
+            GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS,
+        };
+        use windows::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
+        let cpu = || {
+            let (mut c, mut e, mut k, mut u) = Default::default();
+            // SAFETY: pseudo-handle of this process; out-params are valid locals.
+            unsafe { GetProcessTimes(GetCurrentProcess(), &mut c, &mut e, &mut k, &mut u) }
+                .unwrap();
+            let t = |f: FILETIME| (u64::from(f.dwHighDateTime) << 32) | u64::from(f.dwLowDateTime);
+            Duration::from_nanos((t(k) + t(u)) * 100)
+        };
+        let ws_kib = || {
+            let mut m = PROCESS_MEMORY_COUNTERS::default();
+            // SAFETY: cb matches the struct passed; pseudo-handle of this process.
+            unsafe {
+                GetProcessMemoryInfo(
+                    GetCurrentProcess(),
+                    &mut m,
+                    size_of::<PROCESS_MEMORY_COUNTERS>() as u32,
+                )
+            }
+            .unwrap();
+            m.WorkingSetSize / 1024
+        };
+        let (c0, w0, t0) = (cpu(), ws_kib(), Instant::now());
+        let (mut ok, mut busy, mut slowest) = (0, 0, Duration::ZERO);
+        for _ in 0..12 {
+            let r = Instant::now();
+            busy += usize::from(full_screen_busy().unwrap_or(false));
+            ok += usize::from(recent_notices().is_ok());
+            slowest = slowest.max(r.elapsed());
+            std::thread::sleep(Duration::from_secs(5));
+        }
+        let (dc, wall) = (cpu() - c0, t0.elapsed());
+        println!(
+            "ISLAND_POLL reads_ok={ok}/12 busy={busy} slowest={slowest:?} cpu={dc:?} wall={wall:?} \
+             cpu_pct_one_core={:.3} ws_kib {w0}->{}",
+            100.0 * dc.as_secs_f64() / wall.as_secs_f64(),
+            ws_kib()
+        );
     }
 
     /// Repeatable: `Current()` and `GetAccessStatus()` only, on a thread without COM init

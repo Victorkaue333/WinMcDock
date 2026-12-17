@@ -30,13 +30,13 @@ fn alpha_at(px: &[u8], w: u32, x: u32, y: u32) -> u8 {
 
 #[test]
 fn frame_scales_with_dpi() {
-    assert_eq!(frame_size(1.0), (352, 258));
-    assert_eq!(frame_size(1.5), (528, 387));
+    assert_eq!(frame_size(1.0), (352, 280));
+    assert_eq!(frame_size(1.5), (528, 420));
 }
 
 #[test]
 fn buttons_hit_only_when_expanded() {
-    let content = Content::new(true, None);
+    let content = Content::new(true, None, false);
     let lay = Layout::new(1.25, content, 0.0);
     for b in BUTTONS {
         let r = lay.button_rect(b);
@@ -114,14 +114,14 @@ fn notices_part_sizes_the_card_and_adds_buttons() {
         latest: Some("App · title".into()),
         can_open: true,
     };
-    let media_only = Layout::new(1.0, Content::new(true, None), 0.0);
-    let both = Layout::new(1.0, Content::new(true, Some(&n)), 0.0);
-    let only = Layout::new(1.0, Content::new(false, Some(&n)), 0.0);
-    let idle = Layout::new(1.0, Content::new(false, None), 0.0);
+    let media_only = Layout::new(1.0, Content::new(true, None, false), 0.0);
+    let both = Layout::new(1.0, Content::new(true, Some(&n), false), 0.0);
+    let only = Layout::new(1.0, Content::new(false, Some(&n), false), 0.0);
+    let idle = Layout::new(1.0, Content::new(false, None, false), 0.0);
     assert!(both.card.h > media_only.card.h);
     assert!(only.card.h < both.card.h);
     assert_eq!(idle.card, idle.pill, "nothing to show: no card");
-    assert!(!Content::new(false, None).expandable());
+    assert!(!Content::new(false, None, false).expandable());
     assert_eq!(both.buttons().len(), 5);
     assert_eq!(
         only.buttons(),
@@ -140,14 +140,24 @@ fn notices_part_sizes_the_card_and_adds_buttons() {
     // Without an app id there is no open button.
     let no_open = NoticesView {
         can_open: false,
-        ..n
+        ..n.clone()
     };
-    let lay = Layout::new(1.0, Content::new(false, Some(&no_open)), 0.0);
+    let lay = Layout::new(1.0, Content::new(false, Some(&no_open), false), 0.0);
     assert_eq!(lay.buttons(), [IslandButton::ViewAll]);
     // A transient notice grows the media pill downward from the same top.
-    let grown = Layout::new(1.0, Content::new(true, None), 1.0);
+    let grown = Layout::new(1.0, Content::new(true, None, false), 1.0);
     assert_eq!(grown.pill.y, media_only.pill.y);
     assert_eq!(grown.pill.h, (M.pill_h + M.toast_h));
+    // The microphone row adds one line at the bottom and still fits the frame.
+    let mic = Layout::new(1.0, Content::new(true, Some(&n), true), 0.0);
+    assert_eq!(mic.card.h, both.card.h + M.toast_h);
+    assert!(mic.card.y + mic.card.h <= fh as f32);
+    assert!(mic.mic_y > both.card.y + both.card.h - M.inset && mic.mic_y < mic.card.y + mic.card.h);
+    let pill_only = Layout::new(1.0, Content::new(false, None, true), 0.0);
+    assert_eq!(
+        pill_only.card, pill_only.pill,
+        "the mic alone does not open a card"
+    );
 }
 
 #[test]
@@ -183,6 +193,8 @@ fn paints_pill_and_card_with_transparent_surroundings() {
             media: Some(&m),
             notices: None,
             toast: None,
+            toast_mic: false,
+            mic: None,
             position: Duration::from_secs(75),
             morph,
             hover: Some(IslandButton::PlayPause),

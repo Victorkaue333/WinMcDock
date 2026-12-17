@@ -48,9 +48,31 @@ pub fn app_name(session_name: &str, exe: Option<&str>) -> String {
         .to_owned()
 }
 
+/// The island's line for microphone use: "App · gravando", plus "+N" for more apps.
+/// `None` when nothing is capturing.
+pub fn mic_line(a: &MicActivity) -> Option<String> {
+    let first = a.apps.first()?;
+    let more = a.apps.len() - 1;
+    let line = format!("{} · gravando", first.name);
+    Some(if more > 0 {
+        format!("{line}  +{more}")
+    } else {
+        line
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mic_line_names_the_first_app_and_counts_the_rest() {
+        assert_eq!(mic_line(&MicActivity::default()), None);
+        let one = MicActivity::new(vec![app("Discord", None)]);
+        assert_eq!(mic_line(&one).as_deref(), Some("Discord · gravando"));
+        let two = MicActivity::new(vec![app("Zoom", None), app("Discord", None)]);
+        assert_eq!(mic_line(&two).as_deref(), Some("Discord · gravando  +1"));
+    }
 
     fn app(name: &str, exe: Option<&str>) -> MicApp {
         MicApp {

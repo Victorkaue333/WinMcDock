@@ -13,6 +13,8 @@ pub struct Island {
     pub always_show: bool,
     /// Shows new notifications for ~3 s and the recent-notices part of the card (PoC-11).
     pub show_notifications: bool,
+    /// Shows which apps are using the microphone: a 4 s line, then a dot while it lasts.
+    pub show_mic: bool,
 }
 
 impl Default for Island {
@@ -22,6 +24,7 @@ impl Default for Island {
             show_media: true,
             always_show: false,
             show_notifications: true,
+            show_mic: true,
         }
     }
 }
@@ -39,6 +42,7 @@ mod tests {
             serde_json::from_str(r#"{ "island": { "show_media": false } }"#).unwrap();
         assert!(partial.island.enabled && !partial.island.show_media);
         assert!(!partial.island.always_show && partial.island.show_notifications);
+        assert!(partial.island.show_mic);
         let bad: Config = serde_json::from_str(r#"{ "island": "off" }"#).unwrap();
         assert_eq!(bad.island, Island::default());
     }
