@@ -23,8 +23,9 @@ use crate::platform::windows::media;
 use crate::platform::windows::thumbnail::PreviewWindow;
 use crate::platform::{PhysicalRect, PointerButton, SurfaceInput, WindowManager};
 use crate::presentation::preview_painter::{
-    FADE, Hover, HoverAction, MAX_CARDS, MediaButton, PM, PreviewCard, PreviewHit, PreviewLayout,
-    PreviewPainter, PreviewScene, fit, hit_test, is_media_source, place,
+    FADE, FADE_OUT, Hover, HoverAction, MAX_CARDS, MediaButton, PM, PreviewCard, PreviewHit,
+    PreviewLayout, PreviewPainter, PreviewScene, fade_alpha, hit_test, is_media_source, place,
+    same_cards,
 };
 
 const FADE_FRAME: Duration = Duration::from_micros(16_667);
@@ -46,6 +47,8 @@ pub(super) struct Target {
     pub work: PhysicalRect,
     pub scale: f32,
     pub reduced_motion: bool,
+    /// Light Dock theme (the popup follows it).
+    pub light: bool,
     /// Rest on the icon before the popup opens (`windows.preview_delay_ms`).
     pub dwell: Duration,
 }
@@ -77,6 +80,22 @@ pub(super) fn dismiss() {
     with_preview(|p| {
         let a = p.hover.close();
         p.apply(a);
+    });
+}
+
+/// The window list changed (any cause). `windows_of` gives the current windows of an app;
+/// the open popup updates, re-registers or closes. Nothing happens while it is closed.
+pub(super) fn windows_changed(windows_of: impl FnOnce(&AppId) -> Vec<WindowInfo>) {
+    PREVIEW.with(|cell| {
+        // shortcut: a re-entrant call skips this update; the next window event catches up.
+        let Ok(mut slot) = cell.try_borrow_mut() else {
+            return;
+        };
+        let Some(p) = slot.as_mut() else { return };
+        let Some(app) = p.shown.as_ref().map(|s| s.app_id.clone()) else {
+            return;
+        };
+        p.update_windows(windows_of(&app));
     });
 }
 
@@ -126,7 +145,6 @@ fn background(name: &str, f: impl FnOnce() + Send + 'static) {
 struct Shown {
     app_id: AppId,
     windows: Vec<WindowInfo>,
-    live: Vec<bool>,
     sizes: Vec<Option<(u32, u32)>>,
     layout: PreviewLayout,
     media: Option<bool>,
@@ -140,6 +158,8 @@ struct Preview {
     timer: Timer,
     fade_timer: Timer,
     fade_start: Instant,
+    /// Fading out before the hide; input is ignored meanwhile.
+    fading_out: bool,
     target: Option<Target>,
     shown: Option<Shown>,
     /// Latest GSMTC session, read once per opening on a worker.
@@ -166,6 +186,7 @@ impl Preview {
             timer: Timer::default(),
             fade_timer: Timer::default(),
             fade_start: Instant::now(),
+            fading_out: false,
             target: None,
             shown: None,
             media: None,
@@ -196,7 +217,51 @@ impl Preview {
                 self.show(false);
                 self.refresh_media();
             }
-            HoverAction::Close => self.hide(),
+            HoverAction::Close => self.close(),
+        }
+    }
+
+    /// Hides with a short fade-out, or at once with reduced motion.
+    fn close(&mut self) {
+        let reduced = self.target.as_ref().is_none_or(|t| t.reduced_motion);
+        if self.shown.is_none() || reduced {
+            return self.hide();
+        }
+        if self.fading_out {
+            return;
+        }
+        self.timer.stop();
+        self.fading_out = true;
+        self.pointer = None;
+        self.pressed = None;
+        self.fade_start = Instant::now();
+        self.fade_timer.start(TimerMode::Repeated, FADE_FRAME, || {
+            with_preview(Preview::fade)
+        });
+    }
+
+    fn update_windows(&mut self, now: Vec<WindowInfo>) {
+        let Some(s) = &mut self.shown else { return };
+        if self.fading_out {
+            return;
+        }
+        if let Some(t) = self.target.as_mut().filter(|t| t.app_id == s.app_id) {
+            t.windows = now.clone();
+        }
+        let cards: Vec<WindowInfo> = now.into_iter().take(MAX_CARDS).collect();
+        if cards.is_empty() {
+            let a = self.hover.close();
+            return self.apply(a);
+        }
+        if cards == s.windows {
+            return;
+        }
+        if same_cards(&s.windows, &cards) {
+            // Only titles changed: repaint, keep the registered thumbnails.
+            s.windows = cards;
+            self.render();
+        } else {
+            self.show(false);
         }
     }
 
@@ -207,17 +272,16 @@ impl Preview {
         let windows: Vec<WindowInfo> = t.windows.iter().take(MAX_CARDS).cloned().collect();
         let ids: Vec<_> = windows.iter().map(|w| w.id).collect();
         let sizes = self.window.register(&ids);
-        let live = sizes.iter().map(Option::is_some).collect();
         self.fade_timer.stop();
+        self.fading_out = false;
         self.pointer = None;
         self.pressed = None;
         self.shown = Some(Shown {
             app_id: t.app_id.clone(),
             media: self.media_state(&t.app_id, &windows),
             windows,
-            live,
             sizes,
-            layout: crate::presentation::preview_painter::layout(1, false, 1.0),
+            layout: crate::presentation::preview_painter::layout(&[], false, 1.0),
             alpha: if fade { 0 } else { 255 },
         });
         self.render();
@@ -230,8 +294,16 @@ impl Preview {
     }
 
     fn fade(&mut self) {
-        let k = self.fade_start.elapsed().as_secs_f32() / FADE.as_secs_f32();
-        let alpha = (k.clamp(0.0, 1.0) * 255.0).round() as u8;
+        let out = self.fading_out;
+        let alpha = fade_alpha(
+            self.fade_start.elapsed(),
+            if out { FADE_OUT } else { FADE },
+            out,
+        );
+        if out && alpha == 0 {
+            // Not `hide`: a new dwell may already be running on the hover timer.
+            return self.hide_window();
+        }
         let Some(s) = &mut self.shown else {
             return self.fade_timer.stop();
         };
@@ -247,7 +319,12 @@ impl Preview {
 
     fn hide(&mut self) {
         self.timer.stop();
+        self.hide_window();
+    }
+
+    fn hide_window(&mut self) {
         self.fade_timer.stop();
+        self.fading_out = false;
         self.window.hide();
         self.shown = None;
         self.pointer = None;
@@ -292,13 +369,15 @@ impl Preview {
     fn render(&mut self) {
         let Some(t) = &self.target else { return };
         let Some(s) = &mut self.shown else { return };
+        let label = crate::presentation::island_painter::app_label(s.app_id.as_str());
         let cards: Vec<PreviewCard> = s
             .windows
             .iter()
-            .zip(&s.live)
-            .map(|(w, live)| PreviewCard {
+            .zip(&s.sizes)
+            .map(|(w, source)| PreviewCard {
                 title: &w.title,
-                live: *live,
+                subtitle: &label,
+                source: *source,
             })
             .collect();
         let scene = PreviewScene {
@@ -307,6 +386,7 @@ impl Preview {
             media: s.media,
             hover: self.pointer,
             scale: t.scale,
+            light: t.light,
         };
         s.layout = self.painter.paint_into(&scene, &mut self.frame);
         let (w, h) = (s.layout.w, s.layout.h);
@@ -338,7 +418,7 @@ impl Preview {
     }
 
     fn on_input(&mut self, input: SurfaceInput) {
-        if self.shown.is_none() {
+        if self.shown.is_none() || self.fading_out {
             return;
         }
         match input {
@@ -425,14 +505,14 @@ impl Preview {
     }
 }
 
-/// DWM destination rectangles: each live source fitted into its card's thumb box.
+/// DWM destination rectangles: the thumb box of each live card (already the fitted source).
 fn thumb_rects(s: &Shown) -> Vec<Option<PhysicalRect>> {
     s.sizes
         .iter()
         .zip(&s.layout.cards)
         .map(|(size, card)| {
-            size.map(|size| {
-                let r = fit(size, card.thumb);
+            size.map(|_| {
+                let r = card.thumb;
                 PhysicalRect {
                     x: r.x as i32,
                     y: r.y as i32,

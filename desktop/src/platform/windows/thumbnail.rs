@@ -475,6 +475,15 @@ mod tests {
         DispatchMessageW, GetForegroundWindow, MSG, PM_REMOVE, PeekMessageW, TranslateMessage,
     };
 
+    /// Window class of `hwnd` (never its title: titles are user data).
+    fn class_of(hwnd: HWND) -> String {
+        use windows::Win32::UI::WindowsAndMessaging::GetClassNameW;
+        let mut buf = [0u16; 128];
+        // SAFETY: `buf` outlives the call; any handle value is accepted.
+        let n = unsafe { GetClassNameW(hwnd, &mut buf) };
+        String::from_utf16_lossy(&buf[..n.max(0) as usize])
+    }
+
     /// Process CPU time (user + kernel).
     fn cpu_time() -> Duration {
         use windows::Win32::Foundation::FILETIME;
@@ -614,7 +623,12 @@ mod tests {
             fg_after, win.hwnd,
             "the popup must never take the foreground"
         );
-        println!("foreground unchanged over 2 s: {}", fg_before == fg_after);
+        println!(
+            "foreground unchanged over 2 s: {} (before {:?}, after {:?})",
+            fg_before == fg_after,
+            class_of(fg_before),
+            class_of(fg_after)
+        );
         let ws_shown = working_set_kib();
         if std::env::var_os("WINMCDOCK_PREVIEW_MEASURE").is_some() {
             // 10 s visible, then 10 s hidden; dwm.exe is sampled outside by timestamp.
