@@ -104,7 +104,8 @@ impl PrimaryBar {
         }
     }
 
-    /// New strip height (icon size, margin or DPI changed).
+    /// New strip height (icon size, margin or DPI changed). 0 releases the strip but keeps
+    /// the taskbar hidden (Dock auto-hide, RF-013); a height again re-reserves it.
     pub fn set_height(&self, height_px: u32) {
         self.post(WM_SET_HEIGHT, WPARAM(height_px as usize));
     }
@@ -227,16 +228,10 @@ impl Host {
     fn activate(&mut self, hwnd: HWND) {
         let result = taskbar::hide_native_taskbar(&self.state_file, true).and_then(|guard| {
             self.guard = Some(guard);
-            AppBar::register(hwnd, self.height_px)
+            self.reserve(hwnd)
         });
         match result {
-            Ok(bar) => {
-                let rect = bar.rect();
-                self.bar = Some(bar);
-                (self.on_event)(PrimaryBarEvent::Reserved(rect));
-                self.sync_extras();
-                self.rehide();
-            }
+            Ok(()) => self.rehide(),
             Err(e) => {
                 tracing::error!(error = %e, "primary bar not activated; restored");
                 self.bar = None;
@@ -244,6 +239,19 @@ impl Host {
                 (self.on_event)(PrimaryBarEvent::Failed);
             }
         }
+    }
+
+    /// Registers the strip unless the height is 0 (auto-hide: nothing reserved).
+    fn reserve(&mut self, hwnd: HWND) -> PlatformResult<()> {
+        if self.height_px == 0 {
+            return Ok(());
+        }
+        let bar = AppBar::register(hwnd, self.height_px)?;
+        let rect = bar.rect();
+        self.bar = Some(bar);
+        (self.on_event)(PrimaryBarEvent::Reserved(rect));
+        self.sync_extras();
+        Ok(())
     }
 
     fn rehide(&self) {
@@ -320,6 +328,27 @@ impl Host {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum StripStep {
+    /// Dock auto-hide turned on: drop every strip, keep the taskbar hidden.
+    Release,
+    Resize,
+    /// Auto-hide turned off again while the taskbar is still hidden.
+    Reserve,
+    Nothing,
+}
+
+/// What a new strip height (0 = auto-hide, RF-013) does to the reserved strips.
+fn strip_step(height_px: u32, reserved: bool, taskbar_hidden: bool) -> StripStep {
+    match (height_px, reserved) {
+        (0, true) => StripStep::Release,
+        (0, false) => StripStep::Nothing,
+        (_, true) => StripStep::Resize,
+        (_, false) if taskbar_hidden => StripStep::Reserve,
+        (_, false) => StripStep::Nothing,
+    }
+}
+
 /// Runs `f` on the host state; a re-entrant message (sent to us while an `SHAppBarMessage`
 /// call is in flight) is posted again for the next loop turn.
 fn with_host(hwnd: HWND, f: impl FnOnce(&mut Host, HWND)) -> bool {
@@ -362,24 +391,36 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             host.sync_extras();
             host.rehide();
         }),
-        WM_SET_HEIGHT => with_host(hwnd, |host, _| {
+        WM_SET_HEIGHT => with_host(hwnd, |host, hwnd| {
             host.height_px = wp.0 as u32;
-            if let Some(bar) = host.bar.as_mut() {
-                match bar.set_height(host.height_px) {
+            let step = strip_step(host.height_px, host.bar.is_some(), host.guard.is_some());
+            match (step, host.bar.as_mut()) {
+                (StripStep::Release, _) => {
+                    host.extras.clear();
+                    drop(host.bar.take());
+                    tracing::info!("AppBar strips released (auto-hide)");
+                    host.rehide();
+                }
+                (StripStep::Resize, Some(bar)) => match bar.set_height(host.height_px) {
                     Ok(rect) => (host.on_event)(PrimaryBarEvent::Reserved(rect)),
                     Err(e) => tracing::warn!(error = %e, "AppBar height not applied"),
+                },
+                (StripStep::Reserve, _) => {
+                    if let Err(e) = host.reserve(hwnd) {
+                        tracing::warn!(error = %e, "AppBar not registered again");
+                    }
+                    host.rehide();
                 }
+                _ => {}
             }
         }),
         WM_EXPLORER_RESTARTED => with_host(hwnd, |host, hwnd| {
             drop(host.bar.take());
-            match AppBar::register(hwnd, host.height_px) {
-                Ok(bar) => host.bar = Some(bar),
-                Err(e) => tracing::error!(error = %e, "AppBar not registered after restart"),
-            }
-            // The new Explorer forgot these too: register them again.
+            // The new Explorer forgot the extra strips too: `reserve` registers them again.
             host.extras.clear();
-            host.sync_extras();
+            if let Err(e) = host.reserve(hwnd) {
+                tracing::error!(error = %e, "AppBar not registered after restart");
+            }
             host.report();
             host.rehide();
         }),
@@ -448,4 +489,19 @@ fn create_window() -> PlatformResult<HWND> {
         )
     }
     .map_err(super::os_err("CreateWindowExW"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn auto_hide_releases_and_off_reserves_again() {
+        assert_eq!(strip_step(0, true, true), StripStep::Release);
+        assert_eq!(strip_step(0, false, true), StripStep::Nothing);
+        assert_eq!(strip_step(80, true, true), StripStep::Resize);
+        assert_eq!(strip_step(80, false, true), StripStep::Reserve);
+        // Not active (hide failed or stopping): never reserve without the taskbar hidden.
+        assert_eq!(strip_step(80, false, false), StripStep::Nothing);
+    }
 }

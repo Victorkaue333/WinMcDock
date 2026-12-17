@@ -5,6 +5,9 @@
 
 use tracing::{debug, info, warn};
 
+mod autohide;
+pub(super) use autohide::slide;
+
 use super::view;
 use crate::animation::magnify::{ItemSpec, Magnifier, MagnifyParams};
 use crate::animation::motion::MotionPolicy;
@@ -61,6 +64,10 @@ struct Mirror {
     frame_w: u32,
     buf: Vec<u8>,
     visible: bool,
+    /// Auto-hide of this copy (RF-013): each monitor's Dock hides on its own.
+    autohide: crate::animation::autohide::AutoHide,
+    /// Pointer over this copy's window.
+    inside: bool,
 }
 
 #[derive(Default)]
@@ -121,6 +128,8 @@ impl MultiDock {
                         frame_w: 0,
                         buf: Vec::new(),
                         visible: true,
+                        autohide: Default::default(),
+                        inside: false,
                     });
                 }
                 Err(e) => warn!(error = %e, "extra Dock window not created"),
@@ -252,20 +261,23 @@ impl Mirror {
         scene.rest = rest;
 
         let (w, h) = painter.paint_into(&scene, &mut self.buf);
-        let Some(frame) = BgraFrame::new(w, h, std::mem::take(&mut self.buf)) else {
+        let Some(mut frame) = BgraFrame::new(w, h, std::mem::take(&mut self.buf)) else {
             return;
         };
         if w > 0 && h > 0 {
             // This monitor's own strip with the "barra principal" on, else its work area.
             let metrics = &scene.tokens.metrics;
+            let work = super::primary_bar::anchor(&self.monitor);
             let bounds = view::frame_bounds(
-                super::primary_bar::anchor(&self.monitor),
+                work,
                 w,
                 h,
                 config.layout.bottom_margin,
                 metrics.shadow_extent + metrics.shadow_offset_y,
                 scene.scale,
             );
+            let hidden = config.behavior.auto_hide.then(|| self.autohide.hidden());
+            let bounds = slide(&mut frame, bounds, work, hidden);
             if let Err(e) = self.window.present(&frame, bounds) {
                 warn!(error = %e, "extra Dock frame not presented");
             }

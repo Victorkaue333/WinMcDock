@@ -100,16 +100,7 @@ pub fn apply(
                     let deliver = move || {
                         STATE.with_borrow_mut(|s| {
                             if s.generation == generation && s.bar.is_some() {
-                                match ev {
-                                    PrimaryBarEvent::Reserved(r) => s.reserved = Some(r),
-                                    PrimaryBarEvent::Extras(rects) => s.extra_reserved = rects,
-                                    // `on_change` below re-checks which monitors are full screen.
-                                    PrimaryBarEvent::FullScreen => {}
-                                    PrimaryBarEvent::Failed => {
-                                        s.reserved = None;
-                                        s.extra_reserved.clear();
-                                    }
-                                }
+                                record(s, ev);
                             }
                         });
                         on_change();
@@ -137,6 +128,10 @@ pub fn apply(
             (Some(bar), true) if height_px != s.height_px => {
                 bar.set_height(height_px);
                 s.height_px = height_px;
+                if height_px == 0 {
+                    s.reserved = None;
+                    s.extra_reserved.clear();
+                }
             }
             (Some(_), false) => {
                 s.generation += 1;
@@ -152,6 +147,29 @@ pub fn apply(
     // Outside the borrow: on_change may re-enter apply (it renders).
     if changed {
         on_change();
+    }
+}
+
+/// Strip height to reserve: none while the Dock auto-hides (RF-013), so maximized windows
+/// use the whole monitor, as on macOS; the taskbar stays hidden either way.
+pub fn reserved_height(auto_hide: bool, strip_px: u32) -> u32 {
+    if auto_hide { 0 } else { strip_px }
+}
+
+/// Applies a host event. With no strip wanted (height 0), a report still in flight from
+/// before the release is dropped, so the Dock never anchors to a strip that is gone.
+fn record(s: &mut State, ev: PrimaryBarEvent) {
+    let reserving = s.height_px > 0;
+    match ev {
+        PrimaryBarEvent::Reserved(r) if reserving => s.reserved = Some(r),
+        PrimaryBarEvent::Extras(rects) if reserving => s.extra_reserved = rects,
+        PrimaryBarEvent::Reserved(_) | PrimaryBarEvent::Extras(_) => {}
+        // `on_change` re-checks which monitors are full screen.
+        PrimaryBarEvent::FullScreen => {}
+        PrimaryBarEvent::Failed => {
+            s.reserved = None;
+            s.extra_reserved.clear();
+        }
     }
 }
 
@@ -239,6 +257,44 @@ mod tests {
         );
         // No strip on this monitor: its work area (native taskbar there).
         assert_eq!(anchor_in(&second, [primary_strip].iter()), second.work_area);
+    }
+
+    /// Auto-hide releases the strip: late reports are ignored and the Dock anchors to the
+    /// work area (whole monitor with the taskbar hidden); turning it off reserves again.
+    #[test]
+    fn auto_hide_releases_and_reserves_the_strip() {
+        assert_eq!(reserved_height(true, 80), 0);
+        assert_eq!(reserved_height(false, 80), 80);
+        let strip = rect(0, 1000, 1920, 80);
+        let mut s = State {
+            height_px: 80,
+            ..State::default()
+        };
+        record(&mut s, PrimaryBarEvent::Reserved(strip));
+        record(&mut s, PrimaryBarEvent::Extras(vec![strip]));
+        assert_eq!((s.reserved, s.extra_reserved.len()), (Some(strip), 1));
+
+        s.height_px = reserved_height(true, 80);
+        s.reserved = None;
+        s.extra_reserved.clear();
+        record(&mut s, PrimaryBarEvent::Reserved(strip));
+        record(&mut s, PrimaryBarEvent::Extras(vec![strip]));
+        assert_eq!((s.reserved, s.extra_reserved.len()), (None, 0));
+        let primary = MonitorInfo {
+            id: MonitorId(1),
+            bounds: rect(0, 0, 1920, 1080),
+            work_area: rect(0, 0, 1920, 1080),
+            dpi: 96,
+            is_primary: true,
+        };
+        assert_eq!(
+            anchor_in(&primary, s.reserved.iter().chain(&s.extra_reserved)),
+            primary.work_area
+        );
+
+        s.height_px = reserved_height(false, 80);
+        record(&mut s, PrimaryBarEvent::Reserved(strip));
+        assert_eq!(s.reserved, Some(strip));
     }
 
     fn must_not_change() {

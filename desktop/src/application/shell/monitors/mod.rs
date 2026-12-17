@@ -9,6 +9,8 @@ use crate::platform::windows::display;
 use crate::platform::{DisplayProvider, SurfaceInput};
 use tracing::{info, warn};
 
+pub(super) mod autohide;
+
 impl App {
     pub(super) fn refresh_monitor(&mut self) {
         match WindowsPlatform.monitors() {
@@ -92,6 +94,9 @@ impl App {
 
     /// Input from a Dock copy on another monitor ("Todos os monitores").
     pub(super) fn mirror_input(&mut self, id: crate::platform::MonitorId, input: SurfaceInput) {
+        if self.autohide_mirror_input(id, &input) {
+            return;
+        }
         let audio = self.state.audio();
         if let SurfaceInput::Press { x, y, .. } = input {
             crate::application::preview::dismiss();
