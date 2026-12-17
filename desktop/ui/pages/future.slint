@@ -1,16 +1,15 @@
-// Multimídia, whose "Ilha" group is
-// real (RF-033) and whose other rows are still planned. Planned rows are read-only and trace to
-// doc/PRD.md or doc/COMPETITIVE-ANALYSIS.md §6 (ids in comments); no fake controls.
+// Multimídia: the "Ilha" settings (RF-033) plus read-only rows that point to media and sound
+// features living elsewhere (Ilha, window preview, Dock volume). No planned or fake controls.
 import { Tokens } from "../tokens.slint";
 import { Settings } from "../settings.slint";
-import { SettingsGroup, SettingsRow, StatusTag, Toggle } from "../components.slint";
+import { SettingsGroup, SettingsRow, Toggle } from "../components.slint";
 import { PageHeader } from "common.slint";
 
 export component MediaPage inherits VerticalLayout {
     spacing: Tokens.space-5;
     PageHeader {
         title: @tr("Multimídia");
-        subtitle: @tr("A Ilha no topo da tela. Controles de mídia e áudio na Dock chegam em versões futuras.");
+        subtitle: @tr("A Ilha no topo da tela e onde ficam os controles de mídia e de som.");
     }
 
     // RF-033: media pill at the top centre of the primary monitor (`config.island`).
@@ -33,7 +32,7 @@ export component MediaPage inherits VerticalLayout {
         SettingsRow {
             icon: "\u{E8D6}";
             title: @tr("Mostrar o que está tocando");
-            description: @tr("Título e artista da mídia em reprodução, quando houver.");
+            description: @tr("Capa, título e artista da mídia em reprodução, quando houver.");
             disabled: !Settings.island-enabled;
             Toggle {
                 label: @tr("Mostrar o que está tocando");
@@ -74,61 +73,44 @@ export component MediaPage inherits VerticalLayout {
                 }
             }
         }
+
+        SettingsRow {
+            icon: "\u{E720}";
+            title: @tr("Mostrar uso do microfone");
+            description: @tr("Mostra qual app está gravando e deixa um ponto vermelho na Ilha enquanto durar.");
+            disabled: !Settings.island-enabled;
+            Toggle {
+                label: @tr("Mostrar uso do microfone");
+                enabled: Settings.island-enabled;
+                checked <=> Settings.island-show-mic;
+                toggled => {
+                    Settings.changed();
+                }
+            }
+        }
     }
 
-    // RF-027 (sugerido), PoC-20: COMPETITIVE-ANALYSIS §6 backlog #5 (popover de mídia via GSMTC)
+    // What already works outside this page, so the user knows where to find it. Multiple players
+    // (only the current GSMTC session is read) and a Dock microphone state are not built: not listed.
     SettingsGroup {
         title: @tr("Mídia em reprodução");
         SettingsRow {
             first: true;
             icon: "\u{E768}";
             title: @tr("Controles de mídia");
-            description: @tr("Tocar, pausar e pular faixa pela Dock.");
-            StatusTag {
-                text: @tr("Planejado");
-            }
-        }
-
-        SettingsRow {
-            icon: "\u{E8D6}";
-            title: @tr("Capa e título");
-            description: @tr("Mostra a capa e o nome do que está tocando.");
-            StatusTag {
-                text: @tr("Planejado");
-            }
-        }
-
-        SettingsRow {
-            icon: "\u{E71D}";
-            title: @tr("Vários players ao mesmo tempo");
-            description: @tr("Escolha qual player os controles comandam.");
-            StatusTag {
-                text: @tr("Planejado");
-            }
+            description: @tr("Anterior, tocar/pausar e próxima ficam na Ilha e na prévia da janela do player.");
         }
     }
 
-    // RF-011 (Deveria, Fase 4); volume itself is 0.1.0 and lives on Sistema.
     SettingsGroup {
         title: @tr("Áudio");
+        // Volume click opens the Dock's own volume panel (ADR-021): device list, switch on click,
+        // Sound settings as the fallback. Right click lists more.
         SettingsRow {
             first: true;
-            icon: "\u{E720}";
-            title: @tr("Microfone");
-            description: @tr("Estado do microfone visível na Dock.");
-            StatusTag {
-                text: @tr("Planejado");
-            }
-        }
-
-        // PoC-09: no documented API to switch the default device, so this only opens Windows settings.
-        SettingsRow {
             icon: "\u{E7F5}";
             title: @tr("Dispositivo de saída");
-            description: @tr("Atalho para as configurações de som do Windows.");
-            StatusTag {
-                text: @tr("Planejado");
-            }
+            description: @tr("Clique no volume da Dock: o painel lista fones, caixas de som e Bluetooth e troca a saída na hora. Se o Windows recusar, abre as configurações de som.");
         }
     }
 }

@@ -107,6 +107,8 @@ export component IconButton inherits Rectangle {
         text: root.glyph;
         font-family: Tokens.icon-font;
         color: root.live ? Tokens.text-secondary : Tokens.text-disabled;
+        // text-disabled alone sits too close to text-secondary in the light theme.
+        opacity: root.enabled ? 1 : 0.45;
         font-size: Tokens.icon-nav - 2px;
         horizontal-alignment: center;
         vertical-alignment: center;

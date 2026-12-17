@@ -52,7 +52,9 @@ impl ItemsPage {
     }
 }
 
-/// What the user knows a pin by: the file or the AppUserModelID, with launch arguments.
+/// What the user knows a pin by: the file with launch arguments, or the AppUserModelID.
+/// Empty for a packaged app (`Family_hash!App`): that ID means nothing to a person, so the
+/// page shows a translated label instead (`items.slint`).
 pub fn pin_target_text(pin: &PinnedApp) -> String {
     match &pin.target {
         LaunchTarget::Executable { path, args } if !args.is_empty() => {
@@ -61,6 +63,7 @@ pub fn pin_target_text(pin: &PinnedApp) -> String {
         LaunchTarget::Executable { path, .. } | LaunchTarget::Shortcut { path } => {
             path.display().to_string()
         }
+        LaunchTarget::AppUserModelId { id } if id.contains('!') => String::new(),
         LaunchTarget::AppUserModelId { id } => id.clone(),
     }
 }
@@ -201,8 +204,12 @@ mod tests {
         };
         assert_eq!(pin_target_text(&p), "C:\\A.exe -x y");
         p.target = LaunchTarget::AppUserModelId {
-            id: "Foo!App".into(),
+            id: "Foo_8wekyb3d8bbwe!App".into(),
         };
-        assert_eq!(pin_target_text(&p), "Foo!App");
+        assert_eq!(pin_target_text(&p), "");
+        p.target = LaunchTarget::AppUserModelId {
+            id: "Contoso.Editor".into(),
+        };
+        assert_eq!(pin_target_text(&p), "Contoso.Editor");
     }
 }

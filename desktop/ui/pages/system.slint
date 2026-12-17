@@ -42,9 +42,9 @@ component CapabilityBadge inherits Rectangle {
 
 export component SystemPage inherits VerticalLayout {
     // Same order as `Capabilities::entries()` (src/core/capabilities.rs); index 14 is show_desktop.
-    private property <[string]> cap-names: [@tr("Desfoque do fundo"), @tr("Enumeração de janelas"), @tr("Ativação de janelas"), @tr("Miniaturas de janelas"), @tr("Selos de notificação"), @tr("Ícones de bandeja de terceiros"), @tr("Volume"), @tr("Microfone"), @tr("Troca de dispositivo de saída"), @tr("Estado da rede"), @tr("Bateria"), @tr("Idioma do teclado"), @tr("Início com o sistema"), @tr("Vários monitores"), @tr("Mostrar área de trabalho")];
+    private property <[string]> cap-names: [@tr("Desfoque do fundo"), @tr("Enumeração de janelas"), @tr("Ativação de janelas"), @tr("Miniaturas de janelas"), @tr("Selos de notificação"), @tr("Ícones de bandeja de terceiros"), @tr("Volume"), @tr("Microfone"), @tr("Troca de dispositivo de saída"), @tr("Estado da rede"), @tr("Bateria"), @tr("Idioma do teclado"), @tr("Início com o sistema"), @tr("Vários monitores"), @tr("Mostrar área de trabalho"), @tr("Atividade do microfone"), @tr("Wi-Fi"), @tr("Bluetooth")];
     // Glyph per capability, same order.
-    private property <[string]> cap-icons: ["\u{EB42}", "\u{E7C4}", "\u{E8A7}", "\u{E91B}", "\u{EA8F}", "\u{E70E}", "\u{E767}", "\u{E720}", "\u{E7F5}", "\u{E701}", "\u{E83F}", "\u{E765}", "\u{E7E8}", "\u{E7F4}", "\u{ECA5}"];
+    private property <[string]> cap-icons: ["\u{EB42}", "\u{E7C4}", "\u{E8A7}", "\u{E91B}", "\u{EA8F}", "\u{E70E}", "\u{E767}", "\u{E720}", "\u{E7F5}", "\u{E701}", "\u{E83F}", "\u{E765}", "\u{E7E8}", "\u{E7F4}", "\u{ECA5}", "\u{E720}"];
     // Text per reason code from `mapping::reason_code` (control_center/mapping.rs); 0 = none.
     private property <[string]> reason-texts: [
         "",
@@ -63,6 +63,11 @@ export component SystemPage inherits VerticalLayout {
         @tr("Não verificado neste sistema."),
         @tr("Não disponível neste sistema."),
         @tr("Abre a bandeja do Windows (Win+B); os ícones não são listados pela Dock."),
+        @tr("Nenhum dispositivo de captura de áudio encontrado."),
+        @tr("Usa uma interface não documentada do Windows (ADR-021); se falhar, abre as configurações de som."),
+        @tr("Este computador não tem adaptador Wi-Fi."),
+        @tr("Este computador não tem rádio Bluetooth."),
+        @tr("O Windows não informou o estado dos rádios."),
     ];
     private property <bool> show-desktop-unavailable: Settings.cap-levels[14] == 2;
     spacing: Tokens.space-5;
@@ -105,7 +110,7 @@ export component SystemPage inherits VerticalLayout {
         SettingsRow {
             icon: "\u{E7C4}";
             title: @tr("Usar a WinMcDock como barra principal");
-            description: @tr("A barra do Windows some enquanto a Dock roda e sempre volta ao sair. Se a Dock for encerrada à força, ela volta no próximo início ou com windock.exe --restore-taskbar.");
+            description: @tr("A barra do Windows some enquanto a Dock roda e volta ao sair.");
             Toggle {
                 label: @tr("Usar a WinMcDock como barra principal");
                 checked <=> Settings.primary-bar;
@@ -127,24 +132,12 @@ export component SystemPage inherits VerticalLayout {
                 }
             }
         }
-
-        SettingsRow {
-            icon: "\u{E9D9}";
-            title: @tr("Indicadores de execução");
-            description: @tr("Marca abaixo do ícone dos apps que estão abertos.");
-            Toggle {
-                label: @tr("Indicadores de execução");
-                checked <=> Settings.show-running;
-                toggled => {
-                    Settings.changed();
-                }
-            }
-        }
     }
 
     InfoBanner {
         kind: 0;
-        text: @tr("Não exige administrador nem altera o Explorer. A barra do Windows só muda com a barra principal ligada, e volta ao sair.");
+        // Recovery path kept visible (ADR-009) after the row text was shortened.
+        text: @tr("Não exige administrador nem altera o Explorer. Se a Dock for fechada à força, a barra do Windows volta no próximo início; para trazê-la na hora, rode “windock.exe --restore-taskbar”.");
     }
 
     SettingsGroup {

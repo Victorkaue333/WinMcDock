@@ -51,7 +51,8 @@ export component AppearancePage inherits VerticalLayout {
                 padding-bottom: Tokens.space-3;
                 SegmentedControl {
                     label: @tr("Estilo");
-                    options: ["Modern Glass", "Classic Frosted", "Minimal", @tr("Sólido")];
+                    // pt-BR labels for the DESIGN.md presets Modern Glass, Classic Frosted, Minimal, Solid.
+                    options: [@tr("Vidro moderno"), @tr("Vidro fosco"), @tr("Mínimo"), @tr("Sólido")];
                     selected <=> Settings.preset;
                     selected-changed => {
                         Settings.changed();

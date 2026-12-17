@@ -33,6 +33,12 @@ pub struct Capabilities {
     pub autostart: CapabilityLevel,
     pub multi_monitor: CapabilityLevel,
     pub show_desktop: CapabilityLevel,
+    /// Which apps use the microphone (the island's dot, RF-033).
+    pub mic_activity: CapabilityLevel,
+    /// Wi-Fi networks in the network panel (ADR-021).
+    pub wifi: CapabilityLevel,
+    /// Bluetooth switch in the network panel (ADR-021).
+    pub bluetooth: CapabilityLevel,
 }
 
 impl Capabilities {
@@ -55,11 +61,14 @@ impl Capabilities {
             autostart: u,
             multi_monitor: u,
             show_desktop: u,
+            mic_activity: u,
+            wifi: u,
+            bluetooth: u,
         }
     }
 
     /// All features with their names, for logging and settings screens.
-    pub fn entries(&self) -> [(&'static str, CapabilityLevel); 15] {
+    pub fn entries(&self) -> [(&'static str, CapabilityLevel); 18] {
         [
             ("backdrop_blur", self.backdrop_blur),
             ("window_enumeration", self.window_enumeration),
@@ -76,6 +85,9 @@ impl Capabilities {
             ("autostart", self.autostart),
             ("multi_monitor", self.multi_monitor),
             ("show_desktop", self.show_desktop),
+            ("mic_activity", self.mic_activity),
+            ("wifi", self.wifi),
+            ("bluetooth", self.bluetooth),
         ]
     }
 }

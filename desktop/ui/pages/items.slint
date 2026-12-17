@@ -88,10 +88,12 @@ component PinRow inherits Rectangle {
     in property <PinnedItem> item;
     in property <int> index;
     in property <int> count;
+    // Empty target = packaged app; its raw AppUserModelID is not shown (items.rs pin_target_text).
+    private property <string> target-text: root.item.target == "" ? @tr("App da Microsoft Store ou do Windows") : root.item.target;
     height: Tokens.row-h-tall;
     accessible-role: list-item;
     accessible-label: root.item.name;
-    accessible-description: root.item.target;
+    accessible-description: root.target-text;
     if root.index > 0: Rectangle {
         y: 0px;
         x: Tokens.space-4 + 28px + Tokens.space-3;
@@ -123,7 +125,7 @@ component PinRow inherits Rectangle {
             }
 
             Text {
-                text: root.item.target;
+                text: root.target-text;
                 color: Tokens.text-secondary;
                 font-size: Tokens.text-small;
                 overflow: elide;

@@ -137,11 +137,10 @@ impl LivePages {
             ready: true,
             working_set: megabytes(sample.working_set, comma).into(),
             private_bytes: megabytes(sample.private_bytes, comma).into(),
+            // Empty until two samples exist; the page shows a translated placeholder.
             cpu: cpu
-                .map_or_else(
-                    || "…".to_owned(),
-                    |c| format!("{} %", one_decimal(c, comma)),
-                )
+                .map(|c| format!("{} %", one_decimal(c, comma)))
+                .unwrap_or_default()
                 .into(),
             threads: sample
                 .threads

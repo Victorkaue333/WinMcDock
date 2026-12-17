@@ -1220,3 +1220,111 @@ msgstr "Settings button on the Dock"
 
 msgid "Uma engrenagem depois da Lixeira que abre esta janela, sem precisar do botão direito."
 msgstr "A gear after the Recycle Bin that opens this window, without a right-click."
+
+msgid "Mostrar uso do microfone"
+msgstr "Show microphone use"
+
+msgid "Mostra qual app está gravando e deixa um ponto vermelho na Ilha enquanto durar."
+msgstr "Shows which app is recording and keeps a red dot on the Island while it lasts."
+
+msgid "Atividade do microfone"
+msgstr "Microphone activity"
+
+msgid "Nenhum dispositivo de captura de áudio encontrado."
+msgstr "No audio capture device found."
+
+msgid "Tamanho"
+msgstr "Size"
+
+msgid "Tamanho de cada ícone em repouso. A barra acompanha."
+msgstr "Size of each icon at rest. The bar follows."
+
+msgid "Altura da barra"
+msgstr "Bar height"
+
+msgid "Menos deixa a Dock fina, com pouco espaço acima e abaixo dos ícones; mais, encorpada."
+msgstr "Less makes the Dock slim, with little room above and below the icons; more makes it fuller."
+
+msgid "Distância entre a Dock e a borda inferior da tela, onde ela fica centralizada."
+msgstr "Distance between the Dock and the bottom edge of the screen, where it sits centred."
+
+msgid "Uma engrenagem no fim dos apps que abre esta janela, sem precisar do botão direito."
+msgstr "A gear after the apps that opens this window, without a right-click."
+
+msgid "Vidro moderno"
+msgstr "Modern Glass"
+
+msgid "Vidro fosco"
+msgstr "Classic Frosted"
+
+msgid "Mínimo"
+msgstr "Minimal"
+
+msgid "Original"
+msgstr "Native"
+
+msgid "Arredondado"
+msgstr "Rounded"
+
+msgid "Linhas de execução"
+msgstr "Threads"
+
+msgid "Tarefas que o WinMcDock executa em paralelo."
+msgstr "Work WinMcDock runs in parallel."
+
+msgid "Identificadores"
+msgstr "Handles"
+
+msgid "Medindo…"
+msgstr "Measuring…"
+
+msgid "A Ilha no topo da tela e onde ficam os controles de mídia e de som."
+msgstr "The Island at the top of the screen, and where the media and sound controls are."
+
+msgid "Capa, título e artista da mídia em reprodução, quando houver."
+msgstr "Cover, title and artist of the media playing, when there is any."
+
+msgid "Anterior, tocar/pausar e próxima ficam na Ilha e na prévia da janela do player."
+msgstr "Previous, play/pause and next are on the Island and on the player window preview."
+
+msgid "Clique no volume da Dock: o painel lista fones, caixas de som e Bluetooth e troca a saída na hora. Se o Windows recusar, abre as configurações de som."
+msgstr "Click the Dock volume: the panel lists headphones, speakers and Bluetooth and switches the output at once. If Windows refuses, Sound settings open."
+
+msgid "“Usar a WinMcDock como barra principal” (Sistema) está ligado: a Dock principal fica no monitor principal. Para ter a Dock também nas outras telas, escolha “Todos os monitores”."
+msgstr "“Use WinMcDock as the main bar” (System) is on: the main Dock stays on the primary monitor. To have the Dock on the other screens too, choose “All monitors”."
+
+msgid "Indisponível com a barra principal ligada; use “Todos os monitores”."
+msgstr "Unavailable while the main bar is on; use “All monitors”."
+
+msgid "A barra do Windows some enquanto a Dock roda e volta ao sair."
+msgstr "The Windows taskbar hides while the Dock runs and comes back when you quit."
+
+msgid "Não exige administrador nem altera o Explorer. Se a Dock for fechada à força, a barra do Windows volta no próximo início; para trazê-la na hora, rode “windock.exe --restore-taskbar”."
+msgstr "No administrator rights and no Explorer changes. If the Dock is force-closed, the Windows taskbar comes back on the next start; to bring it back right away, run “windock.exe --restore-taskbar”."
+
+msgid "Volta aparência, layout, ícones, animações, idioma e itens do sistema ao padrão. Os apps fixados ficam. Pede confirmação."
+msgstr "Resets appearance, layout, icons, animations, language and system items. Pinned apps stay. Asks for confirmation."
+
+msgid "App da Microsoft Store ou do Windows"
+msgstr "Microsoft Store or Windows app"
+
+msgid "Usar a WinMcDock como barra principal"
+msgstr "Use WinMcDock as the main bar"
+
+msgid "Wi-Fi"
+msgstr "Wi-Fi"
+
+msgid "Bluetooth"
+msgstr "Bluetooth"
+
+msgid "Usa uma interface não documentada do Windows (ADR-021); se falhar, abre as configurações de som."
+msgstr "Uses an undocumented Windows interface (ADR-021); if it fails, Sound settings open."
+
+msgid "Este computador não tem adaptador Wi-Fi."
+msgstr "This computer has no Wi-Fi adapter."
+
+msgid "Este computador não tem rádio Bluetooth."
+msgstr "This computer has no Bluetooth radio."
+
+msgid "O Windows não informou o estado dos rádios."
+msgstr "Windows did not report the radio state."

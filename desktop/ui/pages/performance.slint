@@ -5,10 +5,11 @@ import { Settings } from "../settings.slint";
 import { SettingsGroup, SettingsRow, InfoBanner, Toggle } from "../components.slint";
 import { PageHeader } from "common.slint";
 
-// Right-hand value of a measurement row; read with its row title.
+// Right-hand value of a measurement row; read with its row title. Empty value = not measured yet
+// (the CPU share needs two samples, one second apart).
 component Reading inherits Text {
     in property <string> name;
-    text: Settings.perf.ready ? self.value : "…";
+    text: Settings.perf.ready && self.value != "" ? self.value : @tr("Medindo…");
     in property <string> value;
     color: Tokens.text-primary;
     font-size: Tokens.text-body;
@@ -70,19 +71,20 @@ export component PerformancePage inherits VerticalLayout {
 
         SettingsRow {
             icon: "\u{E8F1}";
-            title: @tr("Threads");
+            title: @tr("Linhas de execução");
+            description: @tr("Tarefas que o WinMcDock executa em paralelo.");
             Reading {
-                name: @tr("Threads");
+                name: @tr("Linhas de execução");
                 value: Settings.perf.threads;
             }
         }
 
         SettingsRow {
             icon: "\u{E71B}";
-            title: @tr("Handles");
+            title: @tr("Identificadores");
             description: @tr("Objetos do Windows abertos pelo WinMcDock.");
             Reading {
-                name: @tr("Handles");
+                name: @tr("Identificadores");
                 value: Settings.perf.handles;
             }
         }

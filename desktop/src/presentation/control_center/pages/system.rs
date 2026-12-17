@@ -62,6 +62,11 @@ pub fn reason_code(reason: &str) -> i32 {
         | "platform adapter not wired"
         | "capability probe failed" => 13,
         "system flyout via Win+B; icons not listed (PoC-14)" => 15,
+        "no capture device" => 16,
+        "undocumented API (ADR-021); falls back to Sound settings" => 17,
+        "no Wi-Fi adapter" => 18,
+        "no Bluetooth radio" => 19,
+        "radio API unavailable" => 20,
         _ => REASON_OTHER,
     }
 }

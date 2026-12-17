@@ -20,7 +20,11 @@ use super::{
     UpdateFailure, UpdateView,
 };
 use crate::config::{Config, Theme};
-use crate::core::{AppId, Capabilities, CapabilityLevel, LaunchTarget, PinnedApp};
+use crate::core::{
+    AppId, Capabilities, CapabilityLevel, DockState, LaunchTarget, PinnedApp, RgbaImage,
+};
+use crate::presentation::dock_painter::{ClockText, DockFonts, DockPainter, DockScene};
+use crate::presentation::tokens::DockTokens;
 
 struct Headless(Rc<MinimalSoftwareWindow>);
 
@@ -86,10 +90,27 @@ fn render_pages_headless() {
             },
         },
     ];
+    // What `platform/windows/probe.rs` reports on a Windows 11 desktop without battery, so the
+    // Sistema page reads as in real use (not "Não verificado" everywhere).
     let mut caps = Capabilities::none("not provided by the platform");
+    caps.backdrop_blur = CapabilityLevel::Degraded("layered window: tinted fallback");
+    caps.window_enumeration = CapabilityLevel::Supported;
+    caps.window_activation = CapabilityLevel::Degraded("foreground rules");
+    caps.thumbnails = CapabilityLevel::Supported;
+    caps.badges = CapabilityLevel::Unavailable("not in this version");
+    caps.third_party_tray =
+        CapabilityLevel::Degraded("system flyout via Win+B; icons not listed (PoC-14)");
     caps.volume = CapabilityLevel::Supported;
+    caps.microphone = CapabilityLevel::Unavailable("not implemented");
+    caps.output_device_switch =
+        CapabilityLevel::Unavailable("no public API; open ms-settings:sound");
+    caps.network_status = CapabilityLevel::Supported;
+    caps.battery = CapabilityLevel::Unavailable("no battery");
+    caps.keyboard_language = CapabilityLevel::Supported;
+    caps.autostart = CapabilityLevel::Supported;
+    caps.multi_monitor = CapabilityLevel::Supported;
     caps.show_desktop = CapabilityLevel::Supported;
-    caps.backdrop_blur = CapabilityLevel::Degraded("tint only, no blur radius");
+    caps.mic_activity = CapabilityLevel::Supported;
 
     let cc = ControlCenter::open(
         &cfg,
@@ -169,9 +190,10 @@ fn render_pages_headless() {
             handles: 412,
         })
     }));
-    // Monitores notes: "bar" = barra principal on, "missing" = chosen monitor unplugged.
+    // Monitores notes: "bar" = barra principal on, "off" = off, "missing" = chosen monitor unplugged.
     match std::env::var("WINMCDOCK_RENDER_MONITORS").as_deref() {
         Ok("bar") => cc.window.global::<Settings>().set_primary_bar(true),
+        Ok("off") => cc.window.global::<Settings>().set_primary_bar(false),
         Ok("missing") => cc.window.global::<Settings>().set_monitor_current(-1),
         _ => {}
     }
@@ -204,6 +226,8 @@ fn render_pages_headless() {
 
     for theme in &themes {
         settings.set_theme(if theme == "light" { 1 } else { 0 });
+        // The preview hook is a no-op here; paint the strip like `App::render_preview` does.
+        cc.set_preview(dock_preview(&cfg, &caps, theme == "light").as_ref());
         for (i, id) in PAGE_IDS.iter().enumerate() {
             if pages.as_ref().is_some_and(|p| !p.iter().any(|x| x == id)) {
                 continue;
@@ -240,4 +264,38 @@ fn render_pages_headless() {
         }
     }
     cc.close();
+}
+
+/// The real Dock painter at rest for `cfg` (fonts from the system), as unpremultiplied RGBA.
+fn dock_preview(cfg: &Config, caps: &Capabilities, light: bool) -> Option<RgbaImage> {
+    let fonts = DockFonts {
+        text: std::fs::read("C:/Windows/Fonts/segoeui.ttf").ok()?,
+        symbols: std::fs::read("C:/Windows/Fonts/SegoeIcons.ttf").ok(),
+    };
+    let mut painter = DockPainter::new(fonts).ok()?;
+    let theme = if light { Theme::Light } else { Theme::Dark };
+    let tokens = DockTokens::for_theme(theme, cfg.appearance.preset, &cfg.appearance)
+        .with_layout(&cfg.layout);
+    let items = DockState::new(cfg.pinned.clone(), caps).items();
+    let mut scene = DockScene::new(items, tokens, 1.0);
+    scene.clock = ClockText {
+        time: "12:30".into(),
+        date: "17/12/2026".into(),
+    };
+    let frame = painter.paint(&scene);
+    let rgba = frame
+        .pixels()
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .flat_map(|p| {
+            let a = u32::from(p[3]);
+            let un = |c: u8| match a {
+                0 => 0,
+                _ => ((u32::from(c) * 255 + a / 2) / a).min(255) as u8,
+            };
+            [un(p[2]), un(p[1]), un(p[0]), p[3]]
+        })
+        .collect();
+    RgbaImage::new(frame.width(), frame.height(), rgba)
 }

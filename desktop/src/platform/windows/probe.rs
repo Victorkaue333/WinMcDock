@@ -84,7 +84,12 @@ pub fn probe() -> Capabilities {
         },
         // No microphone trait yet.
         microphone: Unavailable("not implemented"),
-        output_device_switch: Unavailable("no public API; open ms-settings:sound"),
+        // ADR-021: undocumented IPolicyConfig behind this probe; Sound settings otherwise.
+        output_device_switch: if super::audio_devices::switch_available() {
+            Degraded("undocumented API (ADR-021); falls back to Sound settings")
+        } else {
+            Unavailable("no public API; open ms-settings:sound")
+        },
         network_status: if network_list_responds() {
             Supported
         } else {
@@ -95,6 +100,17 @@ pub fn probe() -> Capabilities {
         autostart: Supported,
         multi_monitor: Supported,
         show_desktop: Supported,
+        mic_activity: super::mic::mic_activity_capability(),
+        wifi: if super::wifi::adapter_present() {
+            Supported
+        } else {
+            Unavailable("no Wi-Fi adapter")
+        },
+        bluetooth: match super::bluetooth::radio_on(super::bluetooth::RadioType::Bluetooth) {
+            Ok(Some(_)) => Supported,
+            Ok(None) => Unavailable("no Bluetooth radio"),
+            Err(_) => Unavailable("radio API unavailable"),
+        },
     };
     tracing::info!(?build, ?caps, "capabilities probed");
     caps

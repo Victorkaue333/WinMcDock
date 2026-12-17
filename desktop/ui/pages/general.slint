@@ -1,6 +1,6 @@
 import { Tokens } from "../tokens.slint";
 import { Settings } from "../settings.slint";
-import { Button, Toggle, SettingsGroup, SettingsRow, SegmentedControl, InfoBanner } from "../components.slint";
+import { Button, Toggle, SettingsGroup, SettingsRow, SegmentedControl } from "../components.slint";
 import { PageHeader } from "common.slint";
 
 export component GeneralPage inherits VerticalLayout {
@@ -83,36 +83,28 @@ export component GeneralPage inherits VerticalLayout {
 
     SettingsGroup {
         title: @tr("Restaurar");
-        VerticalLayout {
-            padding: Tokens.space-3;
-            InfoBanner {
-                kind: 0;
-                text: @tr("Volta aparência, layout, ícones, animações, idioma e itens do sistema ao padrão. Os apps fixados na Dock são mantidos.");
-            }
-        }
-
         SettingsRow {
-            icon: "\u{E7E8}";
-            disabled: !Settings.autostart;
-            title: @tr("Também desligar “Iniciar com o sistema”");
-            description: Settings.autostart ? @tr("Sem marcar, a Dock continua abrindo com o Windows.") : @tr("Já está desligado.");
-            Toggle {
-                label: @tr("Também desligar “Iniciar com o sistema”");
-                enabled: Settings.autostart;
-                checked <=> Settings.restore-autostart;
-            }
-        }
-
-        SettingsRow {
+            first: true;
             icon: "\u{E777}";
             title: @tr("Restaurar configurações padrão");
-            description: @tr("Pede confirmação antes de aplicar.");
+            description: @tr("Volta aparência, layout, ícones, animações, idioma e itens do sistema ao padrão. Os apps fixados ficam. Pede confirmação.");
             Button {
                 text: @tr("Restaurar…");
                 a11y-label: @tr("Restaurar configurações padrão");
                 clicked => {
                     Settings.confirm-open = true;
                 }
+            }
+        }
+
+        // Only meaningful while autostart is on; hidden otherwise instead of a dead toggle.
+        if Settings.autostart: SettingsRow {
+            icon: "\u{E7E8}";
+            title: @tr("Também desligar “Iniciar com o sistema”");
+            description: @tr("Sem marcar, a Dock continua abrindo com o Windows.");
+            Toggle {
+                label: @tr("Também desligar “Iniciar com o sistema”");
+                checked <=> Settings.restore-autostart;
             }
         }
     }

@@ -147,7 +147,7 @@ export component IconsPage inherits VerticalLayout {
         subtitle: @tr("Escolha como os ícones dos aplicativos aparecem na Dock.");
     }
 
-    // Order matches ICON_STYLES in mapping.rs (0 Native, 1 Rounded). Glass is under validation
+    // Order matches ICON_STYLES in mapping.rs (0 Native "Original", 1 Rounded "Arredondado"). Glass is under validation
     // (DESIGN §7) and not exposed by the mapping, so it is not offered here.
     SettingsGroup {
         title: @tr("Estilo");
@@ -159,7 +159,7 @@ export component IconsPage inherits VerticalLayout {
                 spacing: Tokens.space-3;
                 native := StyleCard {
                     index: 0;
-                    label: "Native";
+                    label: @tr("Original");
                     description: @tr("O ícone original do aplicativo, sem moldura.");
                     tiled: false;
                     step(d) => {
@@ -171,7 +171,7 @@ export component IconsPage inherits VerticalLayout {
 
                 rounded := StyleCard {
                     index: 1;
-                    label: "Rounded";
+                    label: @tr("Arredondado");
                     badge: @tr("Padrão");
                     description: @tr("O ícone num quadrado arredondado na cor do próprio aplicativo, sem cortar o logotipo.");
                     tiled: true;
