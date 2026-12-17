@@ -40,7 +40,10 @@
     "autostart": true,
     "show_dock": true,
     "show_desktop_button": true,
-    "hide_native_taskbar": true
+    "hide_native_taskbar": true,
+    "auto_hide": true,
+    "auto_hide_show_delay_ms": 150,
+    "auto_hide_hide_delay_ms": 800
   },
   "control_center": {
     "last_page": "animations",
@@ -62,7 +65,9 @@
     "pinned_separator": false,
     "previews_enabled": true,
     "preview_delay_ms": 400,
-    "wheel_cycles_windows": true
+    "wheel_cycles_windows": true,
+    "minimize_effect": "scale",
+    "minimized_section": false
   },
   "system_items": {
     "start": true,
@@ -77,6 +82,9 @@
   },
   "monitors": {
     "target": "all"
+  },
+  "accessibility": {
+    "dock_hotkey": "ctrl_f3"
   },
   "pinned": [
     {

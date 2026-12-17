@@ -1,6 +1,6 @@
 import { Tokens } from "../../tokens.slint";
 import { Settings } from "../../settings.slint";
-import { Button, Toggle, SettingsGroup, SettingsRow, SegmentedControl } from "../../components.slint";
+import { Button, Toggle, Slider, SettingsGroup, SettingsRow, SegmentedControl } from "../../components.slint";
 import { PageHeader } from "../common.slint";
 
 export component GeneralPage inherits VerticalLayout {
@@ -21,6 +21,76 @@ export component GeneralPage inherits VerticalLayout {
                 label: @tr("Iniciar com o sistema");
                 checked <=> Settings.autostart;
                 toggled => {
+                    Settings.changed();
+                }
+            }
+        }
+    }
+
+    SettingsGroup {
+        title: @tr("Dock");
+        SettingsRow {
+            first: true;
+            icon: "\u{E70D}";
+            title: @tr("Ocultar e mostrar a Dock automaticamente");
+            description: @tr("A Dock desce quando o ponteiro sai dela e volta quando ele encosta na borda de baixo da tela. Janelas maximizadas usam a tela inteira.");
+            Toggle {
+                label: @tr("Ocultar e mostrar a Dock automaticamente");
+                checked <=> Settings.auto-hide;
+                toggled => {
+                    Settings.changed();
+                }
+            }
+        }
+
+        // Only meaningful while auto-hide is on; hidden otherwise instead of dead sliders.
+        if Settings.auto-hide: SettingsRow {
+            icon: "\u{E916}";
+            title: @tr("Espera para mostrar");
+            description: @tr("Tempo com o ponteiro na borda antes de a Dock voltar.");
+            Slider {
+                label: @tr("Espera para mostrar");
+                minimum: 0;
+                maximum: 1000;
+                step: 50;
+                value <=> Settings.auto-hide-show-delay;
+                value-text: "\{Math.round(self.value)} ms";
+                edited => {
+                    Settings.changed();
+                }
+            }
+        }
+
+        if Settings.auto-hide: SettingsRow {
+            icon: "\u{E916}";
+            title: @tr("Espera para esconder");
+            description: @tr("Tempo depois que o ponteiro sai antes de a Dock descer.");
+            Slider {
+                label: @tr("Espera para esconder");
+                minimum: 0;
+                maximum: 3000;
+                step: 100;
+                value <=> Settings.auto-hide-hide-delay;
+                value-text: "\{Math.round(self.value)} ms";
+                edited => {
+                    Settings.changed();
+                }
+            }
+        }
+    }
+
+    SettingsGroup {
+        title: @tr("Teclado");
+        SettingsRow {
+            first: true;
+            icon: "\u{E765}";
+            title: @tr("Atalho para focar a Dock");
+            description: @tr("Leva o teclado para a Dock: setas andam entre os itens, Enter abre, Shift+F10 mostra o menu e Esc devolve o foco.");
+            SegmentedControl {
+                label: @tr("Atalho para focar a Dock");
+                options: [@tr("Desligado"), "Win+Shift+D", "Ctrl+Alt+D", "Ctrl+F3"];
+                selected <=> Settings.dock-hotkey;
+                selected-changed => {
                     Settings.changed();
                 }
             }

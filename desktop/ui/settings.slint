@@ -49,6 +49,10 @@ export global Settings {
     in-out property <bool> autostart;
     in-out property <int> language; // 0 sistema, 1 pt-BR, 2 en
     in-out property <bool> restore-autostart; // "Restaurar" also turns autostart off
+    in-out property <bool> auto-hide; // behavior.auto_hide (RF-031)
+    in-out property <float> auto-hide-show-delay; // ms
+    in-out property <float> auto-hide-hide-delay; // ms
+    in-out property <int> dock-hotkey; // 0 off, 1 Win+Shift+D, 2 Ctrl+Alt+D, 3 Ctrl+F3 (ADR-022)
     // sobre: atualizações (ADR-019)
     in-out property <bool> update-check-on-start;
     in property <int> update-state; // 0 nada, 1 verificando, 2 em dia, 3 sem release, 4 disponível, 5 instalando, 6 falhou
@@ -101,6 +105,8 @@ export global Settings {
     in-out property <bool> previews-enabled;
     in-out property <float> preview-delay; // ms
     in-out property <bool> wheel-cycle; // roda sobre um app alterna as janelas
+    in-out property <int> minimize-effect; // 0 nenhum, 1 escala
+    in-out property <bool> minimized-section; // janelas minimizadas antes da Lixeira
     // multimídia: Ilha
     in-out property <bool> island-enabled;
     in-out property <bool> island-show-media;

@@ -8,12 +8,15 @@ use std::path::{Path, PathBuf};
 
 use thiserror::Error;
 
+pub use schema::{Accessibility, DockHotkey};
 pub use schema::{
     Animations, Appearance, Behavior, Config, ControlCenter, CornerRadiusMode, DipSize, IconStyle,
     Icons, IndicatorStyle, Indicators, Language, LaunchStyle, Layout, Magnification, MagnifyStyle,
     MonitorTarget, Preset, ReduceMotion, Rgba, SCHEMA_VERSION, Theme,
 };
 pub use store::{FILE_NAME, LoadSource, Loaded, load, migrate, save};
+
+pub use schema::MinimizeEffect;
 
 #[derive(Debug, Error)]
 pub enum ConfigError {

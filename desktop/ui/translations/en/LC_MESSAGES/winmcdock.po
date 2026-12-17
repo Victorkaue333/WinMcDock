@@ -1328,3 +1328,48 @@ msgstr "This computer has no Bluetooth radio."
 
 msgid "O Windows não informou o estado dos rádios."
 msgstr "Windows did not report the radio state."
+
+msgid "Ocultar e mostrar a Dock automaticamente"
+msgstr "Automatically hide and show the Dock"
+
+msgid "A Dock desce quando o ponteiro sai dela e volta quando ele encosta na borda de baixo da tela. Janelas maximizadas usam a tela inteira."
+msgstr "The Dock slides down when the pointer leaves it and comes back when the pointer touches the bottom edge of the screen. Maximized windows use the whole screen."
+
+msgid "Espera para mostrar"
+msgstr "Delay before showing"
+
+msgid "Tempo com o ponteiro na borda antes de a Dock voltar."
+msgstr "How long the pointer rests on the edge before the Dock comes back."
+
+msgid "Espera para esconder"
+msgstr "Delay before hiding"
+
+msgid "Tempo depois que o ponteiro sai antes de a Dock descer."
+msgstr "How long after the pointer leaves before the Dock slides down."
+
+msgid "Minimizar"
+msgstr "Minimize"
+
+msgid "Efeito ao minimizar"
+msgstr "Minimize effect"
+
+msgid "Ao minimizar ou restaurar pela Dock, a janela encolhe até o ícone e volta dele. Segue a opção de reduzir movimento."
+msgstr "When the Dock minimizes or restores a window, it shrinks into the icon and grows back out of it. Follows the reduce motion option."
+
+msgid "Escala"
+msgstr "Scale"
+
+msgid "Janelas minimizadas na Dock"
+msgstr "Minimized windows in the Dock"
+
+msgid "Cada janela minimizada aparece como miniatura antes da Lixeira. Clique para restaurar."
+msgstr "Each minimized window shows as a thumbnail before the Trash. Click to restore it."
+
+msgid "Teclado"
+msgstr "Keyboard"
+
+msgid "Atalho para focar a Dock"
+msgstr "Shortcut to focus the Dock"
+
+msgid "Leva o teclado para a Dock: setas andam entre os itens, Enter abre, Shift+F10 mostra o menu e Esc devolve o foco."
+msgstr "Moves the keyboard to the Dock: arrows move between items, Enter opens, Shift+F10 shows the menu and Esc gives the focus back."

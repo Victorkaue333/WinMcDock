@@ -1,6 +1,7 @@
 //! Domain model: dock state, commands, platform events and capabilities.
 //! Depends on no other module of this crate and on no OS or UI crate.
 
+pub mod a11y;
 mod app;
 mod capabilities;
 mod command;

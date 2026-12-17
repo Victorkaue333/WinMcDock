@@ -140,6 +140,11 @@ impl DockWindow {
         }
     }
 
+    /// Window handle, for UI Automation and the focus-mode hotkeys (ADR-022).
+    pub fn hwnd(&self) -> HWND {
+        self.hwnd
+    }
+
     /// Effective DPI of the monitor the window is on; 96 = 100%.
     pub fn monitor_dpi(&self) -> u32 {
         // SAFETY: `hwnd` is a live window owned by this thread.
@@ -352,6 +357,10 @@ unsafe fn shared_of(hwnd: HWND) -> Option<Rc<Shared>> {
 }
 
 unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    // UIA root (WM_GETOBJECT) and keyboard focus mode (WM_HOTKEY), main Dock only (ADR-022).
+    if let Some(r) = super::uia::on_message(hwnd, msg, wp, lp) {
+        return r;
+    }
     if msg == WM_MOUSEACTIVATE {
         return LRESULT(MA_NOACTIVATE as isize);
     }

@@ -2,6 +2,7 @@
 //! and Core Audio. The only place, with `platform/linux`, where `unsafe` and FFI are allowed;
 //! every `unsafe` block carries a `// SAFETY:` comment.
 
+pub mod app_autostart;
 pub mod appbar;
 pub mod audio;
 pub mod audio_devices;
@@ -23,6 +24,7 @@ pub mod mic;
 pub mod notifications;
 pub mod primary_bar;
 pub mod probe;
+pub mod process_control;
 pub mod process_stats;
 pub mod recycle_bin;
 pub mod shell_keys;
@@ -31,6 +33,7 @@ pub mod taskbar_pins;
 pub mod thumbnail;
 pub mod tray;
 pub mod tray_panel_window;
+pub mod uia;
 pub mod updater;
 pub mod wifi;
 pub mod window_manager;

@@ -13,7 +13,8 @@ use tracing::{debug, error, warn};
 impl App {
     /// Re-derives tokens, magnifier and icon parameters from the config.
     pub(super) fn apply_visuals(&mut self, force_icons: bool) {
-        let tokens = view::tokens_for(&self.config, self.system_light);
+        let mut tokens = view::tokens_for(&self.config, self.system_light);
+        super::keyboard::a11y_tokens(&mut tokens);
         let icon_size = tokens.metrics.icon_size;
         let gap = tokens.metrics.icon_spacing;
         self.magnifier
@@ -89,6 +90,7 @@ impl App {
             self.refresh_items();
         }
         self.apply_visuals(icons_changed);
+        self.sync_minimized_section();
         self.push_tray();
         self.schedule_save();
         self.sync_island();
@@ -98,6 +100,9 @@ impl App {
             self.refresh_monitor();
         }
         self.sync_primary_bar();
+        if self.config.accessibility != prev.accessibility {
+            self.sync_dock_hotkey();
+        }
     }
 
     pub(super) fn schedule_save(&mut self) {

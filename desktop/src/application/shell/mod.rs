@@ -46,7 +46,9 @@ mod dock;
 mod drag;
 mod icons;
 mod island;
+mod keyboard;
 mod menu;
+mod minimize;
 mod monitors;
 mod motion;
 mod preview;
@@ -232,6 +234,12 @@ struct App {
     multi: super::multi_dock::MultiDock,
     /// Own volume, network and language panels above the pill (ADR-021).
     tray_panels: tray_panel::TrayPanels,
+    /// Dock auto-hide (RF-013).
+    autohide: monitors::autohide::AutoHideGlue,
+    /// Keyboard focus mode and the UI Automation tree (ADR-022).
+    keyboard: keyboard::Keyboard,
+    /// Minimize into the icon and the minimized-windows section (PoC-22).
+    minimize: minimize::Minimize,
 }
 
 impl App {
@@ -312,6 +320,9 @@ impl App {
             update: updater::Updater::default(),
             multi: Default::default(),
             tray_panels: Default::default(),
+            autohide: Default::default(),
+            keyboard: Default::default(),
+            minimize: Default::default(),
         })
     }
 
@@ -400,6 +411,8 @@ impl App {
         self.start_update_tasks();
         // ISLAND-HOOK
         self.sync_island();
+        self.keyboard_after_start();
+        self.sync_minimized_section();
         info!(
             items = self.scene.items.len(),
             pinned = self.state.pinned().len(),
@@ -437,6 +450,7 @@ impl App {
             .retain(|(_, _, start)| now.duration_since(*start) < SHIFT_DURATION);
         self.update_hud(now);
         self.finish_unpin_fade(now);
+        self.autohide_update();
         self.anim.prune(t);
         self.render(now);
         if !self.anim.needs_frame() {
@@ -461,7 +475,7 @@ impl App {
         self.scene.layout = layout;
         self.scene.rest = rest;
         let (w, h) = self.painter.paint_into(&self.scene, &mut self.frame_buf);
-        let Some(frame) = BgraFrame::new(w, h, std::mem::take(&mut self.frame_buf)) else {
+        let Some(mut frame) = BgraFrame::new(w, h, std::mem::take(&mut self.frame_buf)) else {
             return;
         };
         if w > 0 && h > 0 {
@@ -483,6 +497,7 @@ impl App {
                 m.shadow_extent + m.shadow_offset_y,
                 self.scene.scale,
             );
+            let bounds = self.autohide_slide(&mut frame, bounds, work);
             if let Err(e) = self.window.present(&frame, bounds) {
                 warn!(error = %e, "Dock frame not presented");
             }
@@ -496,15 +511,21 @@ impl App {
         let reduced = self.system_reduced_motion;
         self.multi
             .render(&mut self.painter, &self.scene, &self.config, reduced);
+        self.publish_a11y();
+        self.minimize_render();
     }
 
     // ---- input ----
 
     fn on_input(&mut self, input: SurfaceInput) {
+        if self.autohide_input(&input) {
+            return;
+        }
         if matches!(input, SurfaceInput::Press { .. }) {
             super::preview::dismiss();
         }
         self.tray_panel_dock_input(&input);
+        self.keyboard_on_input(&input);
         match input {
             SurfaceInput::Move { x, y } => self.pointer_at(x, y),
             SurfaceInput::Leave => self.pointer_left(),
@@ -596,9 +617,7 @@ impl App {
                     self.focus(w);
                 }
             }
-            Command::MinimizeWindow { window } => {
-                log_err("minimize", WindowsPlatform.minimize(window))
-            }
+            Command::MinimizeWindow { window } => self.minimize_window(window),
             Command::RestoreWindow { window } => {
                 log_err("restore", WindowsPlatform.restore(window))
             }
@@ -665,6 +684,7 @@ impl App {
         let audio_before = self.state.audio();
         let changed = self.state.apply(&event);
         self.tray_panel_on_platform(&event);
+        self.keyboard_on_platform(&event);
         match event {
             // The first reading (startup) is not a change the user made: no HUD.
             // The open volume panel shows the level itself: no HUD over it.
@@ -742,11 +762,13 @@ impl App {
         // Waits until the taskbar is back (RF-016): the process must not end with it hidden.
         super::primary_bar::shutdown();
         self.anim_timer.stop();
+        self.minimize_quit();
         self.clock_timer.stop();
         self.hud_timer.stop();
         self.volume_watch = None;
         // Removes the tray icon and the hooks, then joins the thread.
         self.icon_jobs = None;
+        self.keyboard_quit();
         log_err("hide", self.window.set_visible(false));
         match self.platform.take() {
             // The loop ends once the tray icon and hooks are gone (bounded wait).

@@ -8,6 +8,7 @@ use tracing::warn;
 
 use crate::core::PinnedApp;
 
+mod accessibility;
 mod animations;
 mod appearance;
 mod behavior;
@@ -22,6 +23,7 @@ mod system_items;
 mod updates;
 mod windows;
 
+pub use accessibility::*;
 pub use animations::*;
 pub use appearance::*;
 pub use behavior::*;
@@ -70,6 +72,8 @@ pub struct Config {
     pub updates: Updates,
     #[serde(deserialize_with = "lenient")]
     pub monitors: Monitors,
+    #[serde(deserialize_with = "lenient")]
+    pub accessibility: Accessibility,
     #[serde(deserialize_with = "lenient_vec")]
     pub pinned: Vec<PinnedApp>,
 }
@@ -92,6 +96,7 @@ impl Default for Config {
             system_items: SystemItems::default(),
             updates: Updates::default(),
             monitors: Monitors::default(),
+            accessibility: Accessibility::default(),
             pinned: Vec::new(),
         }
     }
@@ -230,6 +235,7 @@ impl Config {
             *delay = next;
             fixed.push("windows.preview_delay_ms");
         }
+        self.behavior.clamp_delays(&mut fixed);
         fixed
     }
 }
