@@ -93,4 +93,17 @@ mod tests {
         println!("wifi={wifi:?} bluetooth={bt:?} in {:?}", t0.elapsed());
         assert!(wifi.is_ok() && bt.is_ok());
     }
+
+    /// Startup pattern: the capability probe reads the radio on a short-lived thread with no
+    /// other apartment alive, then a later worker reads it again (Network panel click).
+    #[test]
+    #[ignore = "reads this PC's devices; run with --ignored"]
+    fn radio_read_survives_short_lived_threads() {
+        for _ in 0..2 {
+            let r = std::thread::spawn(|| radio_on(RadioType::Bluetooth))
+                .join()
+                .expect("radio thread panicked");
+            assert!(r.is_ok(), "{r:?}");
+        }
+    }
 }

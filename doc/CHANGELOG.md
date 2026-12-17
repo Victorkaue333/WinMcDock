@@ -193,6 +193,29 @@ binário nem pipeline. Nenhuma funcionalidade do produto foi implementada.
 
 ### Corrigido
 
+- Dock (RF-011, 17/dez/2026): clicar em Rede fechava a Dock (0xc0000005 em `Radio::GetRadiosAsync`). Causa,
+  reproduzida por teste: a sondagem de capacidades lê o rádio numa thread curta, antes de qualquer outro apartamento
+  COM; o `CoUninitialize` dela era o último do processo e descarregava a DLL do WinRT, enquanto o windows-rs guardava
+  a fábrica em cache; a leitura seguinte (painel Rede) usava um ponteiro solto. Agora `CoIncrementMTAUsage` (uma vez,
+  na partida) mantém o COM carregado no processo todo, o que vale também para mídia, notificações e Wi-Fi.
+- Barra principal (ADR-009, ADR-020, 17/dez/2026): depois de uma falha nativa (não um panic) a barra do Windows ficava
+  oculta e sem Dock. Agora um filtro de exceção não tratada (`SetUnhandledExceptionFilter`) mostra as barras de novo,
+  devolve o estado de ocultar automaticamente e solta a faixa reservada, sem trava, alocação nem log, e impede que as
+  threads ainda vivas a ocultem de novo; o arquivo de estado continua para o reparo na próxima partida. Não cobre
+  `abort`/fast-fail, estouro de pilha sem margem nem processo encerrado à força. Não provado ponta a ponta: o filtro
+  não foi disparado num teste, porque mostraria a barra real do mantenedor.
+- Prévias (RF-019, 17/dez/2026): app só com janelas minimizadas virava cartão compacto. O código recusava a miniatura
+  de janela minimizada, mas o DWM desenha o último quadro dela no tamanho restaurado (medido nas 6 janelas minimizadas
+  desta máquina, entre elas Chrome e WhatsApp: 69–239 faixas de cor; a PoC-22 já tinha visto). Agora ela ganha a
+  miniatura ao vivo, como na barra do Windows. Janela visível já registrava; o caso "Chrome visível mostrou só o
+  cartão de mídia" não foi reproduzido.
+- Dock (17/dez/2026): o nome do item (tooltip) some ao clicar em Volume, Rede, Idioma ou na seta "^", para não ficar
+  sob o painel ou a seta que o clique abre; volta na próxima troca de item sob o cursor. Os dois nomes vistos juntos
+  depois da seta não foram reproduzidos; a origem do segundo (cópia da Dock ou a dica da própria barra do Windows)
+  segue em aberto.
+- Painéis da pílula (RF-011, 17/dez/2026): Esc devolvia o foco à barra oculta ou às Configurações rápidas, que estavam
+  na frente depois da seta "^". Quando a janela da frente ao abrir está oculta ou fechada, o foco volta à última
+  janela de app que esteve em primeiro plano, se ainda aberta e não minimizada; nos outros casos nada muda.
 - Barra principal (ADR-020, 17/dez/2026): a barra do Windows voltava depois da seta "^" e de clicar em Rede (no log,
   Rede sempre veio 1,6–5 s depois da seta). Causa provável, não medida: ao fechar o painel de ícones ocultos o foco
   volta à barra oculta e o Explorer a reexibe depois do nosso último `SW_HIDE`; os painéis da pílula também podiam

@@ -40,6 +40,7 @@ fn state_file(config_dir: &Path) -> PathBuf {
 pub fn prepare(config_dir: Option<&Path>) {
     diagnostics::register_crash_cleanup(appbar::remove_appbar_now);
     diagnostics::register_crash_cleanup(taskbar::restore_native_taskbar_now);
+    taskbar::install_crash_restore();
     if let Some(dir) = config_dir {
         match taskbar::repair_native_taskbar(&state_file(dir)) {
             Ok(true) => {

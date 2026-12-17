@@ -9,17 +9,21 @@
 //!
 //! Restoring: [`TaskbarGuard`] on drop · [`restore_native_taskbar_now`] (panic cleanup,
 //! `WM_ENDSESSION`) · [`repair_native_taskbar`] from the state file (next start after a hard
-//! crash, `--restore-taskbar`). The state file is written *before* anything is hidden.
+//! crash, `--restore-taskbar`) · [`install_crash_restore`] (unhandled native exception, shows
+//! the taskbars without locks). The state file is written *before* anything is hidden.
 //!
 //! Blocking (it sleeps while Explorer settles): call it from a worker or the platform thread,
 //! never from the UI thread.
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Mutex, PoisonError, TryLockError};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
+use std::sync::{Mutex, OnceLock, PoisonError, TryLockError};
 use std::time::{Duration, Instant};
 
 use windows::Win32::Foundation::{HWND, LPARAM};
+use windows::Win32::System::Diagnostics::Debug::{
+    EXCEPTION_POINTERS, LPTOP_LEVEL_EXCEPTION_FILTER, SetUnhandledExceptionFilter,
+};
 use windows::Win32::UI::Shell::{
     ABM_GETSTATE, ABM_SETSTATE, ABS_AUTOHIDE, APPBARDATA, SHAppBarMessage,
 };
@@ -48,6 +52,14 @@ struct Active {
 
 static ACTIVE: Mutex<Option<Active>> = Mutex::new(None);
 
+/// `Active::original` while something is hidden, else `NOT_HIDDEN`: the crash filter reads it
+/// without the lock.
+static CRASH_ORIGINAL: AtomicU32 = AtomicU32::new(NOT_HIDDEN);
+const NOT_HIDDEN: u32 = u32::MAX;
+/// Set by the crash filter: threads still alive while Windows reports the crash must not
+/// hide the taskbar it just showed.
+static CRASHED: AtomicBool = AtomicBool::new(false);
+
 /// Hidden-icons flyouts that need the taskbar up until they take the focus (`FlyoutHold`).
 static FLYOUT_HOLDS: AtomicUsize = AtomicUsize::new(0);
 
@@ -73,7 +85,7 @@ impl Drop for FlyoutHold {
 /// hides the taskbar, every taskbar is hidden again, also one shown before the attempt;
 /// otherwise only `revealed`, the one it showed. Nothing while a newer flyout holds it.
 pub fn flyout_done(revealed: Option<HWND>) {
-    if FLYOUT_HOLDS.load(Ordering::SeqCst) > 0 {
+    if FLYOUT_HOLDS.load(Ordering::SeqCst) > 0 || CRASHED.load(Ordering::SeqCst) {
         return;
     }
     if hiding_windows() {
@@ -112,11 +124,15 @@ fn hiding_windows() -> bool {
         Ok(slot) => slot.as_ref().is_some_and(|a| a.hid_windows),
         Err(_) => false,
     };
-    may_hide(hid, FLYOUT_HOLDS.load(Ordering::SeqCst))
+    may_hide(
+        hid,
+        FLYOUT_HOLDS.load(Ordering::SeqCst),
+        CRASHED.load(Ordering::SeqCst),
+    )
 }
 
-fn may_hide(hid_windows: bool, flyout_holds: usize) -> bool {
-    hid_windows && flyout_holds == 0
+fn may_hide(hid_windows: bool, flyout_holds: usize, crashed: bool) -> bool {
+    hid_windows && flyout_holds == 0 && !crashed
 }
 
 /// Restores the native taskbar when dropped. Keep it alive while the taskbar should stay hidden.
@@ -129,6 +145,9 @@ impl TaskbarGuard {
     /// a display change, or an AppBar change (`ABN_POSCHANGED`: Explorer re-shows the
     /// secondary taskbars, PoC-12). Blocking (settle wait).
     pub fn reapply(&self) -> PlatformResult<()> {
+        if CRASHED.load(Ordering::SeqCst) {
+            return Ok(());
+        }
         let Some(active) = lock_active().clone() else {
             return Ok(());
         };
@@ -183,6 +202,7 @@ pub fn hide_native_taskbar(state_file: &Path, hide_windows: bool) -> PlatformRes
         hid_windows: hide_windows,
         state_file: state_file.to_path_buf(),
     });
+    CRASH_ORIGINAL.store(original, Ordering::SeqCst);
     drop(slot);
     if let Err(e) = apply(original, hide_windows) {
         restore_native_taskbar_now();
@@ -206,12 +226,63 @@ pub fn restore_native_taskbar_now() {
         }
     };
     let Some(active) = taken else { return };
+    CRASH_ORIGINAL.store(NOT_HIDDEN, Ordering::SeqCst);
     match restore(active.original) {
         Ok(()) => {
             remove_state_file(&active.state_file);
             tracing::info!("native taskbar restored");
         }
         Err(e) => tracing::error!(error = %e, "native taskbar restore not verified"),
+    }
+}
+
+/// Installs, once, the process-wide unhandled-exception filter that shows the taskbar again
+/// when a native crash (access violation) kills the process, which the panic hook never sees.
+/// The state file stays, so the next start still repairs whatever this could not.
+pub fn install_crash_restore() {
+    static PREVIOUS: OnceLock<LPTOP_LEVEL_EXCEPTION_FILTER> = OnceLock::new();
+    PREVIOUS.get_or_init(|| {
+        // SAFETY: documented call; `crash_filter` is a plain function valid for the process.
+        unsafe { SetUnhandledExceptionFilter(Some(crash_filter)) }
+    });
+
+    unsafe extern "system" fn crash_filter(info: *const EXCEPTION_POINTERS) -> i32 {
+        restore_in_crash();
+        super::appbar::remove_appbar_in_crash();
+        match PREVIOUS.get().copied().flatten() {
+            // SAFETY: the filter installed before ours, called as Windows would have.
+            Some(previous) => unsafe { previous(info) },
+            None => 0, // EXCEPTION_CONTINUE_SEARCH: Windows still reports the crash.
+        }
+    }
+}
+
+/// Crash-context restore: atomics and window/AppBar messages only. No lock, no allocation, no
+/// logging, no wait (the crashed thread may hold any of them); no verification either.
+fn restore_in_crash() {
+    CRASHED.store(true, Ordering::SeqCst);
+    let original = CRASH_ORIGINAL.swap(NOT_HIDDEN, Ordering::SeqCst);
+    if original == NOT_HIDDEN {
+        return;
+    }
+    let mut after: Option<HWND> = None;
+    // SAFETY: lookups by constant class name and show requests on the shell's taskbars; a
+    // stale handle only makes a call fail. `data` is a valid APPBARDATA on this stack.
+    unsafe {
+        if let Some(bar) = primary_tray() {
+            let _ = ShowWindow(bar, SW_SHOWNA);
+        }
+        for _ in 0..16 {
+            match FindWindowExW(None, after, w!("Shell_SecondaryTrayWnd"), None) {
+                Ok(h) if !h.is_invalid() => {
+                    let _ = ShowWindow(h, SW_SHOWNA);
+                    after = Some(h);
+                }
+                _ => break,
+            }
+        }
+        let mut data = appbar_data(original);
+        SHAppBarMessage(ABM_SETSTATE, &mut data);
     }
 }
 
@@ -255,7 +326,7 @@ fn apply(original: u32, hide_windows: bool) -> PlatformResult<()> {
 
 fn hide_trays() {
     // The flyout's own exit calls `flyout_done`, so nothing is left shown.
-    if FLYOUT_HOLDS.load(Ordering::SeqCst) > 0 {
+    if FLYOUT_HOLDS.load(Ordering::SeqCst) > 0 || CRASHED.load(Ordering::SeqCst) {
         return;
     }
     for hwnd in trays() {
@@ -458,9 +529,19 @@ mod tests {
 
     #[test]
     fn rehides_only_while_hiding_and_no_flyout_holds() {
-        assert!(may_hide(true, 0));
-        assert!(!may_hide(false, 0), "nothing hidden by us: never hide");
-        assert!(!may_hide(true, 1), "a flyout needs the taskbar shown");
+        assert!(may_hide(true, 0, false));
+        assert!(
+            !may_hide(false, 0, false),
+            "nothing hidden by us: never hide"
+        );
+        assert!(
+            !may_hide(true, 1, false),
+            "a flyout needs the taskbar shown"
+        );
+        assert!(
+            !may_hide(true, 0, true),
+            "after a crash the restored taskbar stays shown"
+        );
         assert!(is_tray_class("Shell_TrayWnd") && is_tray_class("Shell_SecondaryTrayWnd"));
         assert!(!is_tray_class("TopLevelWindowForOverflowXamlIsland"));
     }

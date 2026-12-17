@@ -39,7 +39,9 @@ pub mod wifi;
 pub mod window_manager;
 
 use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND, RPC_E_CHANGED_MODE};
-use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize};
+use windows::Win32::System::Com::{
+    COINIT_APARTMENTTHREADED, CoIncrementMTAUsage, CoInitializeEx, CoUninitialize,
+};
 
 use crate::platform::PlatformError;
 
@@ -54,6 +56,7 @@ struct ComApartment(bool);
 
 impl ComApartment {
     fn init() -> Self {
+        keep_com_alive();
         // SAFETY: runs once per thread (thread-local below); balanced by CoUninitialize in Drop.
         let hr = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
         if hr == RPC_E_CHANGED_MODE {
@@ -79,6 +82,19 @@ impl Drop for ComApartment {
 
 thread_local! {
     static COM: ComApartment = ComApartment::init();
+}
+
+/// Keeps COM loaded for the whole process (once). windows-rs caches agile WinRT factories
+/// process-wide; when a short-lived worker's `CoUninitialize` was the last COM user, COM
+/// unloaded their DLLs and the next call through the cache crashed (Network panel, 0xc0000005).
+pub fn keep_com_alive() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        // SAFETY: documented call; the cookie is deliberately never released.
+        if let Err(e) = unsafe { CoIncrementMTAUsage() } {
+            tracing::warn!(code = e.code().0, "CoIncrementMTAUsage failed");
+        }
+    });
 }
 
 /// Makes sure COM is initialized (STA, or the MTA already present) on the calling thread.

@@ -118,6 +118,8 @@ pub fn run() -> i32 {
         }
     };
 
+    #[cfg(target_os = "windows")]
+    platform::windows::keep_com_alive();
     // The probe uses COM; a short-lived thread keeps the UI thread's apartment untouched.
     let caps = std::thread::spawn(platform::capabilities)
         .join()

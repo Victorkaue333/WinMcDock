@@ -191,15 +191,29 @@ pub fn remove_appbar_now() {
     REGISTERED.iter().for_each(remove_slot);
 }
 
+/// `remove_appbar_now` for the crash filter: no logging, since the crashed thread may hold the
+/// logger's lock.
+pub(super) fn remove_appbar_in_crash() {
+    for slot in &REGISTERED {
+        release_slot(slot);
+    }
+}
+
 fn remove_slot(slot: &AtomicIsize) {
+    if release_slot(slot) {
+        tracing::info!("AppBar removed");
+    }
+}
+
+fn release_slot(slot: &AtomicIsize) -> bool {
     let raw = slot.swap(0, Ordering::SeqCst);
     if raw == 0 {
-        return;
+        return false;
     }
     let mut data = appbar_data(HWND(raw as *mut _));
     // SAFETY: valid APPBARDATA; removing an unknown or dead window is a no-op for the shell.
     unsafe { SHAppBarMessage(ABM_REMOVE, &mut data) };
-    tracing::info!("AppBar removed");
+    true
 }
 
 fn appbar_data(hwnd: HWND) -> APPBARDATA {
