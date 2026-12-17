@@ -2,7 +2,8 @@
 //! appears on screen. It installs its own Slint platform, so run it alone in the process:
 //! `WINMCDOCK_RENDER_DIR=<dir> cargo test --lib control_center::render_test -- --ignored --nocapture`
 //! Optional filters: `WINMCDOCK_RENDER_PAGES=general,system` (ids from `PAGE_IDS`) and
-//! `WINMCDOCK_RENDER_THEMES=dark,light`, `WINMCDOCK_RENDER_HEIGHT=1100` (see below the fold). Output: `<dir>/cc-<page>-<theme>.png`,
+//! `WINMCDOCK_RENDER_THEMES=dark,light`, `WINMCDOCK_RENDER_HEIGHT=1100` (see below the fold),
+//! `WINMCDOCK_RENDER_DOCK_THEME=7` (index in `DockTheme::ALL`). Output: `<dir>/cc-<page>-<theme>.png`,
 //! plus `cc-items-empty-<theme>.png` (no pins) when `items` is rendered.
 
 use std::path::PathBuf;
@@ -19,7 +20,7 @@ use super::{
     CatalogApp, ControlCenter, ControlCenterHooks, MonitorRow, PAGE_IDS, ProcessSample,
     UpdateFailure, UpdateView,
 };
-use crate::config::{Config, Theme};
+use crate::config::{Config, DockTheme, Theme};
 use crate::core::{
     AppId, Capabilities, CapabilityLevel, DockState, LaunchTarget, PinnedApp, RgbaImage,
 };
@@ -57,6 +58,13 @@ fn render_pages_headless() {
 
     let mut cfg = Config::default();
     cfg.appearance.theme = Theme::Dark;
+    if let Some(t) = std::env::var("WINMCDOCK_RENDER_DOCK_THEME")
+        .ok()
+        .and_then(|v| v.parse::<usize>().ok())
+        .and_then(|i| DockTheme::ALL.get(i))
+    {
+        cfg.appearance.dock_theme = *t;
+    }
     // One pin per launch kind, plus a long path to check eliding.
     cfg.pinned = vec![
         PinnedApp {

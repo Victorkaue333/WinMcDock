@@ -1,7 +1,95 @@
 import { Tokens } from "../../tokens.slint";
-import { Settings } from "../../settings.slint";
-import { Slider, SettingsGroup, SettingsRow, SegmentedControl, InfoBanner, ColorPicker, ThemeSelector } from "../../components.slint";
+import { Settings, ThemeCard } from "../../settings.slint";
+import { Button, Slider, SettingsGroup, SettingsRow, SegmentedControl, InfoBanner, ColorPicker, ThemeSelector, Toggle, OptionCard } from "../../components.slint";
 import { PageHeader } from "../common.slint";
+
+// Names follow DockTheme::ALL (config/schema/appearance): Padrão, 6 regular, 2 Especiais.
+global ThemeNames {
+    out property <[string]> names: [
+        @tr("Padrão"),
+        @tr("Orvalho"),
+        @tr("Ardósia"),
+        @tr("Lume"),
+        @tr("Âmbar"),
+        @tr("Linho"),
+        @tr("Névoa"),
+        @tr("Crepúsculo"),
+        @tr("Solstício")
+    ];
+    out property <[string]> notes: [
+        @tr("Segue o tema claro ou escuro e o material escolhido abaixo."),
+        @tr("Vidro claro e leitoso, com tom frio."),
+        @tr("Azul-marinho profundo, quase opaco, sem contorno."),
+        @tr("Grafite com contorno ciano."),
+        @tr("Laranja quente com borda branca."),
+        @tr("Creme suave com borda morna."),
+        @tr("Fumaça translúcida, contorno fino, sem ladrilhos."),
+        @tr("Degradê violeta e magenta com brilho neon."),
+        @tr("Azul de noite de inverno com borda e brilho dourados.")
+    ];
+    // Arrow keys move the selection; the card with this index takes focus.
+    in-out property <int> focus-request: -1;
+}
+
+// One gallery card: the real Dock material over a small wallpaper (radio button in the gallery).
+component ThemeTile inherits OptionCard {
+    in property <int> index;
+    label: ThemeNames.names[root.index];
+    description: ThemeNames.notes[root.index];
+    selected: Settings.dock-theme == root.index;
+    chosen => {
+        if (!root.selected) {
+            Settings.dock-theme = root.index;
+            Settings.changed();
+        }
+    }
+    step(d) => {
+        ThemeNames.focus-request = Math.max(0, Math.min(ThemeNames.names.length - 1, root.index + d));
+        Settings.dock-theme = ThemeNames.focus-request;
+        Settings.changed();
+    }
+    private property <bool> wants-focus: ThemeNames.focus-request == root.index;
+    changed wants-focus => {
+        if (self.wants-focus) {
+            ThemeNames.focus-request = -1;
+            root.grab-focus();
+        }
+    }
+    // Equal preferred width so every column shares the row evenly.
+    preferred-width: 1px;
+    horizontal-stretch: 1;
+    VerticalLayout {
+        padding: Tokens.space-2;
+        spacing: Tokens.space-2;
+        Rectangle {
+            height: self.width * Tokens.dock-card-h / Tokens.dock-card-w;
+            border-radius: Tokens.radius-control - 2px;
+            clip: true;
+            Image {
+                width: parent.width;
+                height: parent.height;
+                image-fit: cover;
+                source: root.index == 0 ? Settings.std-cards[Settings.preset * 2 + (Tokens.dark ? 0 : 1)] : Settings.theme-cards[root.index].image;
+                accessible-role: none;
+            }
+        }
+
+        Text {
+            text: root.label;
+            color: Tokens.text-primary;
+            font-size: Tokens.text-small;
+            font-weight: root.selected ? 600 : 400;
+            horizontal-alignment: center;
+            overflow: elide;
+        }
+    }
+}
+
+// Same width as a card, so a short last row keeps the grid columns.
+component GridGap inherits Rectangle {
+    preferred-width: 1px;
+    horizontal-stretch: 1;
+}
 
 export component AppearancePage inherits VerticalLayout {
     // Index order follows PRESETS in presentation/control_center/mapping.rs.
@@ -11,6 +99,16 @@ export component AppearancePage inherits VerticalLayout {
         @tr("Material leve, contorno discreto, itens do sistema sem ladrilho."),
         @tr("Superfície lisa, sem efeito de vidro.")
     ];
+    private property <bool> standard: Settings.dock-theme == 0;
+    private property <ThemeCard> card: Settings.theme-cards[Settings.dock-theme];
+    private property <bool> border-on: Settings.border == -1 ? root.card.border : Settings.border == 1;
+    private property <bool> glow-on: Settings.glow == -1 ? root.card.glow : Settings.glow == 1;
+    // 0 ponto, 1 linha, 2 desligado: `show-running` off wins over the style.
+    private property <int> indicator-mode: Settings.show-running ? Settings.indicator-style : 2;
+    // The segmented control assigns `selected` itself, which drops a binding; resync on outside changes.
+    changed indicator-mode => {
+        indicator.selected = self.indicator-mode;
+    }
     spacing: Tokens.space-5;
     PageHeader {
         title: @tr("Aparência");
@@ -23,7 +121,7 @@ export component AppearancePage inherits VerticalLayout {
             first: true;
             icon: "\u{E793}";
             title: @tr("Tema");
-            description: @tr("Cores da Dock e desta janela.");
+            description: @tr("Cores desta janela e do tema Padrão da Dock.");
             ThemeSelector {
                 current <=> Settings.theme;
                 selected => {
@@ -33,73 +131,130 @@ export component AppearancePage inherits VerticalLayout {
         }
     }
 
-    VerticalLayout {
-        spacing: Tokens.space-3;
-        SettingsGroup {
-            title: @tr("Material");
-            SettingsRow {
-                first: true;
-                icon: "\u{E81E}";
-                title: @tr("Estilo");
-                description: root.preset-notes[Settings.preset];
-            }
-
-            // Four names do not fit beside the title, so the control takes the full row.
-            HorizontalLayout {
-                padding-left: Tokens.space-4 + Tokens.icon-slot + Tokens.space-3;
-                padding-right: Tokens.space-4;
-                padding-bottom: Tokens.space-3;
-                SegmentedControl {
-                    label: @tr("Estilo");
-                    // pt-BR labels for the DESIGN.md presets Modern Glass, Classic Frosted, Minimal, Solid.
-                    options: [@tr("Vidro moderno"), @tr("Vidro fosco"), @tr("Mínimo"), @tr("Sólido")];
-                    selected <=> Settings.preset;
-                    selected-changed => {
-                        Settings.changed();
+    SettingsGroup {
+        title: @tr("Tema da Dock");
+        Rectangle {
+            accessible-role: radio-group;
+            accessible-label: @tr("Tema da Dock");
+            VerticalLayout {
+                padding: Tokens.space-3;
+                spacing: Tokens.space-3;
+                HorizontalLayout {
+                    spacing: Tokens.space-3;
+                    for i in [0, 1, 2, 3]: ThemeTile {
+                        index: i;
                     }
                 }
-            }
 
-            SettingsRow {
-                icon: "\u{E790}";
-                title: @tr("Cor do fundo");
-                description: @tr("Tom aplicado ao material da Dock.");
-                ColorPicker {
-                    current <=> Settings.background;
-                    picked => {
-                        Settings.changed();
+                HorizontalLayout {
+                    spacing: Tokens.space-3;
+                    for i in [4, 5, 6]: ThemeTile {
+                        index: i;
                     }
+                    GridGap { }
+                }
+
+                Text {
+                    text: @tr("Especiais");
+                    color: Tokens.text-secondary;
+                    font-size: Tokens.text-small;
+                    font-weight: 600;
+                }
+
+                HorizontalLayout {
+                    spacing: Tokens.space-3;
+                    for i in [7, 8]: ThemeTile {
+                        index: i;
+                    }
+                    GridGap { }
+                    GridGap { }
+                }
+
+                Text {
+                    text: ThemeNames.notes[Settings.dock-theme];
+                    color: Tokens.text-secondary;
+                    font-size: Tokens.text-small;
+                    wrap: word-wrap;
                 }
             }
-
-            SettingsRow {
-                icon: "\u{EB42}";
-                title: @tr("Opacidade");
-                description: @tr("Mais alta lê melhor; mais baixa mostra o fundo.");
-                Slider {
-                    label: @tr("Opacidade");
-                    minimum: 20;
-                    maximum: 100;
-                    value <=> Settings.opacity;
-                    value-text: "\{Math.round(self.value)}%";
-                    edited => {
-                        Settings.changed();
-                    }
-                }
-            }
-        }
-
-        // Capability 0 is backdrop_blur (Capabilities::entries); PoC-04 / ADR-008.
-        if Settings.cap-levels[0] != 0: InfoBanner {
-            kind: 0;
-            text: @tr("Nesta versão do Windows, o efeito de vidro usa um fundo tingido, sem desfoque real.");
         }
     }
 
     SettingsGroup {
-        title: @tr("Cantos");
+        title: @tr("Personalizar este tema");
         SettingsRow {
             first: true;
+            icon: "\u{E790}";
+            title: @tr("Cor de destaque");
+            description: @tr("App em foco, anel de foco e brilho.");
+            ColorPicker {
+                label: @tr("Cor de destaque");
+                names: [@tr("Do tema"), @tr("Azul"), @tr("Verde-água"), @tr("Violeta"), @tr("Rosa"), @tr("Laranja")];
+                colors: [root.standard ? Tokens.accent : root.card.accent, Tokens.dock-blue, Tokens.accent-teal, Tokens.accent-violet, Tokens.accent-rose, Tokens.accent-orange];
+                current <=> Settings.accent;
+                picked => {
+                    Settings.changed();
+                }
+            }
+        }
+
+        SettingsRow {
+            icon: "\u{E771}";
+            title: @tr("Cor do fundo");
+            description: @tr("Tom aplicado ao material da Dock.");
+            ColorPicker {
+                current <=> Settings.background;
+                picked => {
+                    Settings.changed();
+                }
+            }
+        }
+
+        SettingsRow {
+            icon: "\u{EB42}";
+            title: @tr("Opacidade");
+            description: @tr("Mais alta lê melhor; mais baixa mostra o fundo.");
+            Slider {
+                label: @tr("Opacidade");
+                minimum: 20;
+                maximum: 100;
+                value <=> Settings.opacity;
+                value-text: "\{Math.round(self.value)}%";
+                edited => {
+                    Settings.changed();
+                }
+            }
+        }
+
+        SettingsRow {
+            icon: "\u{E81E}";
+            title: @tr("Borda");
+            description: @tr("Contorno fino em volta da Dock.");
+            Toggle {
+                label: @tr("Borda");
+                checked: root.border-on;
+                toggled(on) => {
+                    Settings.border = on == root.card.border ? -1 : on ? 1 : 0;
+                    Settings.changed();
+                }
+            }
+        }
+
+        SettingsRow {
+            icon: "\u{E706}";
+            title: @tr("Brilho");
+            description: @tr("Halo suave na cor de destaque em volta da Dock.");
+            Toggle {
+                label: @tr("Brilho");
+                checked: root.glow-on;
+                toggled(on) => {
+                    Settings.glow = on == root.card.glow ? -1 : on ? 1 : 0;
+                    Settings.changed();
+                }
+            }
+        }
+
+        SettingsRow {
             icon: "\u{E7FB}";
             title: @tr("Formato dos cantos");
             description: @tr("Cápsula arredonda as pontas por inteiro.");
@@ -129,6 +284,73 @@ export component AppearancePage inherits VerticalLayout {
                     Settings.changed();
                 }
             }
+        }
+
+        SettingsRow {
+            icon: "\u{E9D9}";
+            title: @tr("Indicador de app aberto");
+            description: @tr("Marca abaixo do ícone dos apps que têm janela aberta.");
+            indicator := SegmentedControl {
+                label: @tr("Indicador de app aberto");
+                options: [@tr("Ponto"), @tr("Linha"), @tr("Desligado")];
+                selected: root.indicator-mode;
+                selected-changed(i) => {
+                    Settings.show-running = i != 2;
+                    if (i != 2) {
+                        Settings.indicator-style = i;
+                    }
+                    Settings.changed();
+                }
+            }
+        }
+
+        SettingsRow {
+            icon: "\u{E777}";
+            title: @tr("Restaurar este tema");
+            description: @tr("Volta destaque, fundo, opacidade, borda, brilho, cantos e indicador ao padrão.");
+            Button {
+                text: @tr("Restaurar");
+                clicked => {
+                    Settings.restore-theme();
+                }
+            }
+        }
+    }
+
+    VerticalLayout {
+        spacing: Tokens.space-3;
+        SettingsGroup {
+            title: @tr("Material");
+            SettingsRow {
+                first: true;
+                icon: "\u{E81E}";
+                title: @tr("Estilo");
+                description: root.standard ? root.preset-notes[Settings.preset] : @tr("Usado pelo tema Padrão.");
+                disabled: !root.standard;
+            }
+
+            // Four names do not fit beside the title, so the control takes the full row.
+            HorizontalLayout {
+                padding-left: Tokens.space-4 + Tokens.icon-slot + Tokens.space-3;
+                padding-right: Tokens.space-4;
+                padding-bottom: Tokens.space-3;
+                SegmentedControl {
+                    label: @tr("Estilo");
+                    // pt-BR labels for the DESIGN.md presets Modern Glass, Classic Frosted, Minimal, Solid.
+                    options: [@tr("Vidro moderno"), @tr("Vidro fosco"), @tr("Mínimo"), @tr("Sólido")];
+                    enabled: root.standard;
+                    selected <=> Settings.preset;
+                    selected-changed => {
+                        Settings.changed();
+                    }
+                }
+            }
+        }
+
+        // Capability 0 is backdrop_blur (Capabilities::entries); PoC-04 / ADR-008.
+        if Settings.cap-levels[0] != 0: InfoBanner {
+            kind: 0;
+            text: @tr("Nesta versão do Windows, o efeito de vidro usa um fundo tingido, sem desfoque real.");
         }
     }
 }

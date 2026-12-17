@@ -134,6 +134,10 @@ impl Config {
             }
         };
 
+        // Legacy flag from before dock themes: only "on" carries over, "off" must not mask a themed glow.
+        if std::mem::take(&mut self.appearance.border_glow) {
+            self.appearance.glow.get_or_insert(true);
+        }
         let (a, l, m) = (
             Appearance::default(),
             Layout::default(),
@@ -316,6 +320,37 @@ mod tests {
         let names: Vec<&str> = c.pinned.iter().map(|p| p.display_name.as_str()).collect();
         assert_eq!(names, ["A", "B"]);
         assert_eq!(c.pinned[0].app_id.as_str(), "C:\\A.exe");
+    }
+
+    /// A file written before Dock themes: no `dock_theme`/`border`/`glow`, legacy `border_glow`.
+    #[test]
+    fn config_from_before_dock_themes_loads_as_standard() {
+        let old = r##"{
+            "schema_version": 1,
+            "appearance": { "preset": "solid", "theme": "light", "accent": null, "background": null,
+                "opacity": 0.8, "corner_radius_mode": "capsule", "corner_radius": 22.0, "border_glow": false }
+        }"##;
+        let c = crate::config::migrate(serde_json::from_str(old).unwrap());
+        assert_eq!(c.appearance.dock_theme, DockTheme::Standard);
+        assert_eq!(
+            (c.appearance.preset, c.appearance.theme),
+            (Preset::Solid, Theme::Light)
+        );
+        assert_eq!((c.appearance.border, c.appearance.glow), (None, None));
+        assert_eq!(c.appearance.opacity, 0.8);
+
+        // Only "on" carries over, as an explicit glow; the legacy key is never written back.
+        let lit = old.replace("\"border_glow\": false", "\"border_glow\": true");
+        let c = crate::config::migrate(serde_json::from_str(&lit).unwrap());
+        assert_eq!(c.appearance.glow, Some(true));
+        let saved = serde_json::to_string(&c).unwrap();
+        assert!(!saved.contains("border_glow"), "{saved}");
+        assert!(saved.contains("\"dock_theme\":\"standard\""), "{saved}");
+
+        let unknown = old.replace("\"preset\"", "\"dock_theme\": \"nope\", \"preset\"");
+        let c = crate::config::migrate(serde_json::from_str(&unknown).unwrap());
+        assert_eq!(c.appearance.dock_theme, DockTheme::Standard);
+        assert_eq!(c.appearance.preset, Preset::Solid);
     }
 
     #[test]

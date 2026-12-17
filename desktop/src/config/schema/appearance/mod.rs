@@ -1,4 +1,4 @@
-//! `appearance`: preset, theme, colours and corners (Aparência page).
+//! `appearance`: dock theme, preset, theme, colours and corners (Aparência page).
 
 use std::fmt;
 
@@ -23,6 +23,39 @@ pub enum Theme {
     Light,
     #[default]
     System,
+}
+
+/// Named Dock theme (gallery in Aparência). `Standard` is the material `Preset` in the light or
+/// dark `Theme`, as before themes existed; the others fix their own colours and backing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DockTheme {
+    #[default]
+    Standard,
+    Dew,
+    Slate,
+    Halo,
+    Amber,
+    Linen,
+    Mist,
+    /// Especiais.
+    Dusk,
+    Solstice,
+}
+
+impl DockTheme {
+    /// Gallery order: `Standard`, the regular themes, then the Especiais.
+    pub const ALL: [Self; 9] = [
+        Self::Standard,
+        Self::Dew,
+        Self::Slate,
+        Self::Halo,
+        Self::Amber,
+        Self::Linen,
+        Self::Mist,
+        Self::Dusk,
+        Self::Solstice,
+    ];
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -83,6 +116,8 @@ impl fmt::Display for Rgba {
 #[serde(default)]
 pub struct Appearance {
     #[serde(deserialize_with = "lenient")]
+    pub dock_theme: DockTheme,
+    #[serde(deserialize_with = "lenient")]
     pub preset: Preset,
     #[serde(deserialize_with = "lenient")]
     pub theme: Theme,
@@ -98,12 +133,34 @@ pub struct Appearance {
     pub corner_radius_mode: CornerRadiusMode,
     /// DIP; used when `corner_radius_mode` is `Fixed`.
     pub corner_radius: f32,
+    /// Outline on/off over the dock theme; `None` = the theme's own choice.
+    #[serde(deserialize_with = "lenient")]
+    pub border: Option<bool>,
+    /// Outer glow on/off over the dock theme; `None` = the theme's own choice.
+    #[serde(deserialize_with = "lenient")]
+    pub glow: Option<bool>,
+    /// Read-only legacy flag (never written): `true` becomes `glow = Some(true)` in `sanitize`.
+    #[serde(skip_serializing)]
     pub border_glow: bool,
+}
+
+impl Appearance {
+    /// "Restaurar" of "Personalizar este tema": drops every override, keeps theme and preset.
+    pub fn reset_overrides(&mut self) {
+        let d = Self::default();
+        *self = Self {
+            dock_theme: self.dock_theme,
+            preset: self.preset,
+            theme: self.theme,
+            ..d
+        };
+    }
 }
 
 impl Default for Appearance {
     fn default() -> Self {
         Self {
+            dock_theme: DockTheme::default(),
             preset: Preset::default(),
             theme: Theme::default(),
             accent: None,
@@ -111,6 +168,8 @@ impl Default for Appearance {
             opacity: 1.0,
             corner_radius_mode: CornerRadiusMode::default(),
             corner_radius: 22.0,
+            border: None,
+            glow: None,
             border_glow: false,
         }
     }

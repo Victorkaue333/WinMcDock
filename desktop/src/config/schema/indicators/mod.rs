@@ -1,4 +1,4 @@
-//! `indicators`: the running-app mark (Janelas page).
+//! `indicators`: the running-app mark (Aparência page, "Personalizar este tema").
 
 use serde::{Deserialize, Serialize};
 

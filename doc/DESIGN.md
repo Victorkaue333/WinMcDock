@@ -353,9 +353,39 @@ Todas orientadas a **tempo** (não a frame), compatíveis com 60/120/144 Hz, sem
 | **System** | segue a preferência claro/escuro do sistema operacional |
 | **Adaptive Glass** | tint e saturação se adaptam ao wallpaper e ao tema |
 
-- A troca de tema atualiza tint, borda e texto; não muda geometria.
-- Temas só diferem em cor/opacidade/material, nunca em dimensão (as dimensões vêm dos tokens).
-- Alto contraste do sistema sobrepõe o tema (seção 12).
+### 10.1 Temas da Dock (galeria, RF-037)
+
+Em Aparência → "Tema da Dock", acima do par Material + Tema. "Padrão" é o material escolhido no tema
+claro/escuro, como antes. Os demais fixam fundo, borda, brilho e destaque e ignoram o tema claro/escuro.
+Valores preliminares, em `desktop/src/presentation/tokens/themes.rs` (casa dos números). Texto e glifos
+não aparecem na tabela: saem de `presentation::contrast` para o material desenhado (seção 3).
+
+| Tema | Fundo | Preenchimento | Borda | Brilho | Destaque |
+|---|---|---|---|---|---|
+| **Padrão** | do tema | material escolhido (seção 5) | 1 DIP, realce no topo | — | `color.accent` |
+| **Orvalho** | claro | vidro leitoso frio, `#FAFCFF` 70% → `#E2ECF8` 81% | 1 DIP branca | — | `#0068C8` |
+| **Ardósia** | escuro | marinho quase opaco, `#222C42` → `#141B2B` | sem borda | — | `#5CAAFF` |
+| **Lume** | escuro | grafite `#1A1B20` → `#0F1014` | 1,5 DIP ciano `#40E0D0` → `#38AAF8` | — | `#40E0D0` |
+| **Âmbar** | claro | laranja `#FF923A` → `#F67022` | 2 DIP branca | — | `#6E2400` |
+| **Linho** | claro | creme `#F8F2E6` → `#ECE2D0` | 1 DIP, base morna | — | `#96581C` |
+| **Névoa** | escuro | fumaça `#282A30` 70% → `#1E2026` 75%, sem ladrilhos | 1 DIP tênue | — | `color.accent` |
+| **Crepúsculo** (Especial) | escuro | violeta `#381260` → magenta `#8C1A54`, na horizontal | 1,5 DIP rosa `#FF54B0` → laranja `#FF9C40` | rosa | `#FF80C4` |
+| **Solstício** (Especial) | escuro | azul de noite `#121E40` → `#080D20` | 1,5 DIP dourada `#F6D278` → `#C49234` | dourado | `#F6CA68` |
+
+"Personalizar este tema" ajusta por cima de qualquer tema: cor de destaque (o brilho segue a cor
+escolhida), cor do fundo, opacidade, borda (liga/desliga), brilho (liga/desliga), formato e raio dos
+cantos e indicador de app aberto. "Restaurar" volta tudo ao padrão e mantém o tema. Os ajustes são
+globais, não por tema. O cartão da galeria é desenhado pelo pintor da Dock (mesmo halo, preenchimento e
+borda) sobre um papel de parede próprio de cada tema, sem os ajustes.
+
+- A troca de tema atualiza tint, borda, brilho e texto; não muda geometria.
+- Temas só diferem em cor/opacidade/material, nunca em dimensão (as dimensões vêm dos tokens). Única
+  exceção: a espessura da borda, de 1 a 2 DIP.
+- Opacos mantêm as duas paradas do preenchimento do mesmo lado da faixa de luminância (≤ 0,15 ou
+  ≥ 0,22), para o relógio ler sem pílula de reforço.
+- Brilho = a sombra desenhada centrada, na cor do brilho, dentro dos 5 DIP de `shadow_extent` (pixel
+  com alfa captura clique), em quatro camadas e sem desfoque.
+- Alto contraste do sistema sobrepõe o tema, inclusive gradiente, borda colorida e brilho (seção 12).
 
 ## 11. Tipografia
 
@@ -482,7 +512,8 @@ Popover, ColorPicker, Dialog, DockPreview, ThemeSelector). Cada um consome só t
 - Reprocessar ícone durante animação.
 - Manter renderização contínua ou timer de alta frequência sem animação ativa.
 - Simular estado de execução, badge ou notificação.
-- Efeito pesado: sombra marcante, reflexo exagerado, brilho que atrapalhe o minimalismo.
+- Efeito pesado: sombra marcante, reflexo exagerado, brilho que atrapalhe o minimalismo. Exceção: o brilho dos temas
+  Especiais (seção 10.1) e o brilho que o usuário liga em "Personalizar este tema", sempre dentro de 5 DIP.
 - Usar classe de cor ou sombra fora do conjunto de tokens.
 
 ## 17. Ilha

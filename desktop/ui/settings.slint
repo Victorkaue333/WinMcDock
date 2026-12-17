@@ -39,6 +39,16 @@ export struct PerfNumbers {
     handles: string,
 }
 
+// One card of the Dock theme gallery, in `DockTheme::ALL` order. `image` is the real material
+// over a small wallpaper (empty for Padrão, which uses `std-cards`); the rest are the theme's
+// defaults, shown by "Personalizar este tema" while no override is set.
+export struct ThemeCard {
+    image: image,
+    accent: color,
+    border: bool,
+    glow: bool,
+}
+
 export global Settings {
     // navigation
     in-out property <int> page;
@@ -60,6 +70,13 @@ export global Settings {
     in property <int> update-error; // 0 rede, 1 limite, 2 pasta sem escrita, 3 release inválida, 4 rollback, 5 outro
     // aparência
     in-out property <int> theme; // 0 escuro, 1 claro, 2 sistema
+    in-out property <int> dock-theme; // DockTheme::ALL index; 0 Padrão (preset + tema)
+    in property <[ThemeCard]> theme-cards;
+    in property <[image]> std-cards; // Padrão card: preset * 2 + (escuro ? 0 : 1)
+    in-out property <int> accent; // -1 personalizado (preservado), 0 tema, 1..4 amostras
+    in-out property <int> border; // -1 tema, 0 sem, 1 com
+    in-out property <int> glow; // -1 tema, 0 sem, 1 com
+    callback restore-theme();
     in-out property <int> preset;
     in-out property <int> background; // -1 personalizado (preservado), 0 tema, 1 grafite, 2 prata, 3 azul
     in-out property <float> opacity; // percent

@@ -2,7 +2,7 @@
 // everything here is opaque (UI-SPEC §7).
 import { Palette } from "std-widgets.slint";
 import { Tokens } from "tokens.slint";
-import { Settings, SearchEntry, PinnedItem, CatalogItem, MonitorItem, PerfNumbers } from "settings.slint";
+import { Settings, SearchEntry, PinnedItem, CatalogItem, MonitorItem, PerfNumbers, ThemeCard } from "settings.slint";
 import { Button, Toggle, Slider, Select, SearchField, SidebarItem, SettingsGroup, SettingsRow, ColorPicker, ThemeSelector, DockPreview, ConfirmDialog } from "components.slint";
 
 import { PageTitle, PageHeader } from "pages/common.slint";
@@ -19,7 +19,7 @@ import { MonitorsPage } from "pages/monitors/monitors.slint";
 import { PerformancePage } from "pages/performance/performance.slint";
 import { WindowsPage } from "pages/windows/windows.slint";
 
-export { Settings, SearchEntry, PinnedItem, CatalogItem, MonitorItem, PerfNumbers }
+export { Settings, SearchEntry, PinnedItem, CatalogItem, MonitorItem, PerfNumbers, ThemeCard }
 
 struct NavSection {
     title: string,
@@ -155,13 +155,20 @@ export component ControlCenterWindow inherits Window {
         { title: @tr("Espera para mostrar"), page: 0 },
         { title: @tr("Espera para esconder"), page: 0 },
         { title: @tr("Tema"), page: 1 },
+        { title: @tr("Tema da Dock"), page: 1 },
+        { title: @tr("Especiais"), page: 1 },
+        { title: @tr("Personalizar este tema"), page: 1 },
+        { title: @tr("Cor de destaque"), page: 1 },
+        { title: @tr("Borda"), page: 1 },
+        { title: @tr("Brilho"), page: 1 },
+        { title: @tr("Indicador de app aberto"), page: 1 },
+        { title: @tr("Restaurar este tema"), page: 1 },
         { title: @tr("Material"), page: 1 },
         { title: @tr("Estilo"), page: 1 },
         { title: @tr("Cor do fundo"), page: 1 },
         { title: @tr("Opacidade"), page: 1 },
         { title: @tr("Formato dos cantos"), page: 1 },
         { title: @tr("Raio dos cantos"), page: 1 },
-        { title: @tr("Cantos"), page: 1 },
         { title: @tr("Tamanho dos ícones"), page: 2 },
         { title: @tr("Espaçamento"), page: 2 },
         { title: @tr("Posição"), page: 2 },
@@ -189,7 +196,6 @@ export component ControlCenterWindow inherits Window {
         { title: @tr("Botão de configurações na Dock"), page: 5 },
         { title: @tr("Mostrar apps abertos que não estão fixados"), page: 5 },
         { title: @tr("Separador entre fixados e abertos"), page: 5 },
-        { title: @tr("Indicador de app aberto"), page: 5 },
         { title: @tr("Prévia das janelas ao passar o mouse"), page: 5 },
         { title: @tr("Prévia das janelas"), page: 5 },
         { title: @tr("Multimídia"), page: 6 },

@@ -7,6 +7,10 @@
 //! The glass is a tinted fallback: real backdrop blur does not exist yet (PoC-04), so the
 //! material is only a translucent vertical gradient and is never presented as real glass.
 
+mod themes;
+
+pub use themes::{CARD_DOCK_BOTTOM, CARD_DOCK_HEIGHT, CARD_ICONS, CARD_SIZE, ThemeSpec};
+
 use crate::config::{Appearance, CornerRadiusMode, Layout, Preset, Rgba, Theme};
 
 /// Lengths in DIP (or physical px after [`DockTokens::scaled`]).
@@ -158,9 +162,13 @@ pub struct DockTokens {
     pub palette: Palette,
     pub preset: Preset,
     pub dark: bool,
-    /// Preset draws a tile behind painter-drawn items (Start, Search, system controls).
+    /// Theme draws a tile behind painter-drawn items (Start, Search, system controls).
     /// App icons arrive already styled (Native or Rounded) from the `icons` layer.
     pub tiles: bool,
+    /// Material gradient runs left to right instead of top to bottom.
+    pub fill_across: bool,
+    /// `palette.shadow` is an outer glow: centred (no drop offset) instead of a shadow.
+    pub glow: bool,
     pub radius_mode: CornerRadiusMode,
     /// DIP/px; used when `radius_mode` is `Fixed`.
     pub fixed_radius: f32,
@@ -186,12 +194,30 @@ fn with_alpha_factor(col: Rgba, k: f32) -> Rgba {
 
 impl DockTokens {
     /// `theme` must be resolved by the caller: `Theme::System` is treated as Dark here
-    /// (Dark Glass is the priority theme).
+    /// (Dark Glass is the priority theme). A named `appearance.dock_theme` brings its own
+    /// backing and ignores `theme` and `preset`.
     pub fn for_theme(theme: Theme, preset: Preset, appearance: &Appearance) -> Self {
-        let dark = !matches!(theme, Theme::Light);
-        let metrics = Metrics::DEFAULT;
+        let spec = ThemeSpec::of(
+            appearance.dock_theme,
+            preset,
+            !matches!(theme, Theme::Light),
+        );
+        let mut metrics = Metrics::DEFAULT;
+        metrics.border_width = spec.border_width;
 
-        let mut p = palette(dark, preset);
+        let mut p = palette(&spec);
+        if !appearance.border.unwrap_or(spec.border_on) {
+            p.border_top.a = 0;
+            p.border_bottom.a = 0;
+        }
+        let glow = appearance.glow.unwrap_or(spec.glow_on);
+        if glow {
+            // The halo takes the user's accent when one is chosen, at the theme's strength.
+            p.shadow = appearance.accent.map_or(spec.glow, |acc| Rgba {
+                a: spec.glow.a,
+                ..acc
+            });
+        }
         if let Some(bg) = appearance.background {
             p.capsule_top = bg;
             p.capsule_bottom = bg;
@@ -212,14 +238,16 @@ impl DockTokens {
             *col = with_alpha_factor(*col, k);
         }
         // After opacity: foregrounds and backings follow the real, translucent material.
-        super::contrast::adapt(&mut p, preset);
+        super::contrast::adapt(&mut p, spec.tiles);
 
         Self {
             metrics,
             palette: p,
             preset,
-            dark,
-            tiles: !matches!(preset, Preset::Minimal),
+            dark: spec.dark,
+            tiles: spec.tiles,
+            fill_across: spec.fill_across && appearance.background.is_none(),
+            glow,
             radius_mode: appearance.corner_radius_mode,
             fixed_radius: appearance.corner_radius.clamp(0.0, 200.0),
             tile_radius_ratio: 0.22,
@@ -335,22 +363,21 @@ pub fn over(fg: Rgba, bg: Rgba) -> Rgba {
     c(mix(fg.r, bg.r), mix(fg.g, bg.g), mix(fg.b, bg.b), 255)
 }
 
-fn palette(dark: bool, preset: Preset) -> Palette {
-    // Shared by all presets: text, glyph, accent, indicator, tooltip, divider.
-    let (text_primary, text_secondary, accent) = if dark {
-        (
-            c(245, 245, 245, 255),
-            c(168, 168, 168, 255),
-            c(0, 136, 245, 255),
-        )
+/// Theme colours before overrides; foregrounds are placeholders until `contrast::adapt`.
+fn palette(spec: &ThemeSpec) -> Palette {
+    let dark = spec.dark;
+    // Shared by all themes: text, glyph, indicator, tooltip, divider.
+    let (text_primary, text_secondary) = if dark {
+        (c(245, 245, 245, 255), c(168, 168, 168, 255))
     } else {
-        (c(25, 25, 25, 255), c(89, 89, 89, 255), c(0, 104, 200, 255))
+        (c(25, 25, 25, 255), c(89, 89, 89, 255))
     };
+    let accent = spec.accent;
     let mut p = Palette {
-        capsule_top: c(0, 0, 0, 0),
-        capsule_bottom: c(0, 0, 0, 0),
-        border_top: c(0, 0, 0, 0),
-        border_bottom: c(0, 0, 0, 0),
+        capsule_top: spec.fill[0],
+        capsule_bottom: spec.fill[1],
+        border_top: spec.border[0],
+        border_bottom: spec.border[1],
         // Four stacked layers: light stays faint so it never reads as a dirty edge.
         shadow: if dark { c(0, 0, 0, 22) } else { c(0, 0, 0, 7) },
         tile_fill: if dark {
@@ -410,65 +437,7 @@ fn palette(dark: bool, preset: Preset) -> Palette {
         text_scrim: c(0, 0, 0, 0),
         glyph_scrim: c(0, 0, 0, 0),
     };
-    let (top, bottom, bt, bb) = match (preset, dark) {
-        // Modern Glass: tinted translucent gradient, outline with a lighter top highlight.
-        (Preset::ModernGlass, true) => (
-            c(70, 72, 84, 150),
-            c(28, 28, 34, 190),
-            c(255, 255, 255, 140),
-            c(255, 255, 255, 40),
-        ),
-        (Preset::ModernGlass, false) => (
-            c(255, 255, 255, 150),
-            c(240, 242, 246, 190),
-            c(255, 255, 255, 235),
-            c(0, 0, 0, 40),
-        ),
-        // Classic Frosted: milkier tint, more opaque, continuous luminous edge.
-        (Preset::ClassicFrosted, true) => (
-            c(96, 98, 110, 190),
-            c(62, 64, 74, 210),
-            c(255, 255, 255, 160),
-            c(255, 255, 255, 70),
-        ),
-        (Preset::ClassicFrosted, false) => (
-            c(255, 255, 255, 205),
-            c(244, 246, 250, 228),
-            c(255, 255, 255, 245),
-            c(0, 0, 0, 50),
-        ),
-        // Minimal: lighter material, discreet outline, no tiles.
-        (Preset::Minimal, true) => (
-            c(24, 24, 28, 112),
-            c(18, 18, 22, 140),
-            c(255, 255, 255, 90),
-            c(255, 255, 255, 28),
-        ),
-        (Preset::Minimal, false) => (
-            c(255, 255, 255, 120),
-            c(246, 246, 248, 150),
-            c(255, 255, 255, 190),
-            c(0, 0, 0, 30),
-        ),
-        // Solid: opaque `color.surface`, no glass.
-        (Preset::Solid, true) => (
-            c(42, 42, 42, 255),
-            c(36, 36, 36, 255),
-            c(255, 255, 255, 46),
-            c(255, 255, 255, 26),
-        ),
-        (Preset::Solid, false) => (
-            c(250, 250, 250, 255),
-            c(245, 245, 245, 255),
-            c(255, 255, 255, 255),
-            c(0, 0, 0, 40),
-        ),
-    };
-    p.capsule_top = top;
-    p.capsule_bottom = bottom;
-    p.border_top = bt;
-    p.border_bottom = bb;
-    if matches!(preset, Preset::Minimal) {
+    if !spec.tiles {
         p.tile_fill = c(0, 0, 0, 0);
         p.tile_border = c(0, 0, 0, 0);
     }
@@ -501,6 +470,75 @@ mod tests {
         let h = DockTokens::for_theme(Theme::Dark, Preset::ModernGlass, &half);
         assert_eq!(h.palette.capsule_top.a, 75);
         assert!(!DockTokens::for_theme(Theme::Dark, Preset::Minimal, &a).tiles);
+    }
+
+    #[test]
+    fn named_theme_fixes_its_look_and_overrides_apply() {
+        use crate::config::DockTheme;
+        let dusk = Appearance {
+            dock_theme: DockTheme::Dusk,
+            ..Appearance::default()
+        };
+        let a = DockTokens::for_theme(Theme::Light, Preset::ModernGlass, &dusk);
+        let b = DockTokens::for_theme(Theme::Dark, Preset::Solid, &dusk);
+        assert_eq!(a.palette, b.palette);
+        assert!(a.dark && a.glow && a.fill_across);
+        assert_eq!(a.metrics.border_width, 1.5);
+
+        let off = Appearance {
+            glow: Some(false),
+            border: Some(false),
+            ..dusk.clone()
+        };
+        let t = DockTokens::for_theme(Theme::Dark, Preset::ModernGlass, &off);
+        assert!(!t.glow);
+        assert_eq!((t.palette.border_top.a, t.palette.border_bottom.a), (0, 0));
+        assert_ne!(t.palette.shadow, a.palette.shadow);
+
+        let teal = Rgba {
+            r: 0x14,
+            g: 0xB8,
+            b: 0xA6,
+            a: 0xFF,
+        };
+        let lit = Appearance {
+            dock_theme: DockTheme::Slate,
+            glow: Some(true),
+            border: Some(true),
+            accent: Some(teal),
+            ..Appearance::default()
+        };
+        let t = DockTokens::for_theme(Theme::Dark, Preset::ModernGlass, &lit);
+        assert!(t.glow && t.palette.border_top.a > 0);
+        assert_eq!((t.palette.shadow.r, t.palette.shadow.g), (teal.r, teal.g));
+        assert_eq!(t.palette.accent, teal);
+        // A background swatch is flat, so it also drops the across gradient.
+        let flat = Appearance {
+            background: Some(teal),
+            ..dusk
+        };
+        assert!(!DockTokens::for_theme(Theme::Dark, Preset::ModernGlass, &flat).fill_across);
+    }
+
+    #[test]
+    fn standard_theme_is_the_preset_as_before() {
+        let a = Appearance::default();
+        for preset in [
+            Preset::ModernGlass,
+            Preset::ClassicFrosted,
+            Preset::Minimal,
+            Preset::Solid,
+        ] {
+            for (theme, dark) in [(Theme::Dark, true), (Theme::Light, false)] {
+                let t = DockTokens::for_theme(theme, preset, &a);
+                let spec = ThemeSpec::preset(preset, dark);
+                assert_eq!(t.dark, dark);
+                assert_eq!(t.palette.capsule_top, spec.fill[0]);
+                assert_eq!(t.palette.border_bottom, spec.border[1]);
+                assert!(!t.glow && !t.fill_across);
+                assert_eq!(t.tiles, preset != Preset::Minimal);
+            }
+        }
     }
 
     #[test]

@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 
 use super::*;
 use crate::animation::magnify::{Magnifier, MagnifyParams};
-use crate::config::{Appearance, Preset, Theme};
+use crate::config::{Appearance, DockTheme, Preset, Theme};
 use crate::core::{
     AudioState, Capabilities, CapabilityLevel, DockState, LaunchTarget, PinnedApp, RgbaImage,
 };
@@ -461,20 +461,78 @@ fn render_contrast_sheets() {
     }
 }
 
+/// Every Dock theme over white, blue and black wallpaper (as shipped, then glow and border
+/// flipped), plus its gallery card. Output: `<WINMCDOCK_TEST_OUT>/themes/`.
+#[test]
+#[ignore = "visual check of the themes; run with -- --ignored --nocapture"]
+fn render_themes() {
+    let Some(mut p) = painter(true) else { return };
+    let walls = [[255, 255, 255], [30, 111, 217], [0, 0, 0]];
+    let dir = format!("{}/themes", scratch());
+    for dock_theme in DockTheme::ALL {
+        let plain = Appearance {
+            dock_theme,
+            ..Appearance::default()
+        };
+        let base = DockTokens::for_theme(Theme::Dark, Preset::default(), &plain);
+        let flipped = Appearance {
+            glow: Some(!base.glow),
+            border: Some(base.palette.border_top.a == 0),
+            ..plain.clone()
+        };
+        let (mut sheet, mut width) = (Vec::new(), 0usize);
+        for a in [&plain, &flipped] {
+            let mut s = scene(Theme::Dark, 1.5, 6, None);
+            s.tokens = DockTokens::for_theme(Theme::Dark, Preset::default(), a);
+            let f = p.paint(&s);
+            let mut lay = FrameLayout::default();
+            lay.compute(&s);
+            width = f.width() as usize;
+            let top = (lay.capsule.t as usize).saturating_sub(12);
+            for bg in walls {
+                sheet.extend_from_slice(&over_flat(&f, bg)[top * width * 4..]);
+            }
+        }
+        let path = format!("{dir}/dock-{dock_theme:?}.png");
+        save_png(
+            &path,
+            width as u32,
+            (sheet.len() / (width * 4)) as u32,
+            &sheet,
+        );
+        let spec = crate::presentation::tokens::ThemeSpec::of(dock_theme, Preset::default(), true);
+        let card = paint_theme_card(&base, spec.card_wall, 3.0).unwrap();
+        save_png(
+            &format!("{dir}/card-{dock_theme:?}.png"),
+            card.width(),
+            card.height(),
+            card.pixels(),
+        );
+        println!("{path}");
+    }
+}
+
 /// The painter really draws the backings: pixels beside the clock and inside the Search tile,
 /// over white and black wallpaper at 20% opacity, contrast with the text and the glyph.
 #[test]
 fn backings_reach_contrast_in_the_painted_frame() {
     use crate::presentation::tokens::contrast;
     let Some(mut p) = painter(false) else { return };
-    for (theme, preset) in [
+    let standard = [
         (Theme::Dark, Preset::ModernGlass),
         (Theme::Light, Preset::ModernGlass),
         (Theme::Dark, Preset::Minimal),
-    ] {
+    ]
+    .map(|(t, preset)| (t, preset, DockTheme::Standard, 0.2));
+    // Named themes as shipped and at the lowest opacity.
+    let named = DockTheme::ALL[1..]
+        .iter()
+        .flat_map(|&d| [1.0, 0.2].map(|o| (Theme::Dark, Preset::default(), d, o)));
+    for (theme, preset, dock_theme, opacity) in standard.into_iter().chain(named) {
         let a = Appearance {
+            dock_theme,
             preset,
-            opacity: 0.2,
+            opacity,
             ..Appearance::default()
         };
         let mut s = scene(theme, 1.0, 4, None);
@@ -498,7 +556,7 @@ fn backings_reach_contrast_in_the_painted_frame() {
                     a: 255,
                 }
             };
-            let tag = format!("{theme:?} {preset:?} {bg:?}");
+            let tag = format!("{dock_theme:?} {theme:?} {preset:?} {opacity} {bg:?}");
             let chip = at(clock.x + 2.0, lay.row_center_y);
             assert!(contrast(pal.text_primary, chip) >= 4.5, "clock {tag}");
             assert!(contrast(pal.text_secondary, chip) >= 4.5, "date {tag}");

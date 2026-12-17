@@ -338,8 +338,8 @@ msgstr "Dock controls and what this computer offers WinMcDock."
 msgid "Controles de mídia"
 msgstr "Media controls"
 
-msgid "Cores da Dock e desta janela."
-msgstr "Colors of the Dock and of this window."
+msgid "Cores desta janela e do tema Padrão da Dock."
+msgstr "Colors of this window and of the Dock's Default theme."
 
 msgid "Cápsula arredonda as pontas por inteiro."
 msgstr "Capsule rounds the ends completely."
@@ -1373,3 +1373,102 @@ msgstr "Shortcut to focus the Dock"
 
 msgid "Leva o teclado para a Dock: setas andam entre os itens, Enter abre, Shift+F10 mostra o menu e Esc devolve o foco."
 msgstr "Moves the keyboard to the Dock: arrows move between items, Enter opens, Shift+F10 shows the menu and Esc gives the focus back."
+
+msgid "Tema da Dock"
+msgstr "Dock theme"
+
+msgid "Especiais"
+msgstr "Specials"
+
+msgid "Orvalho"
+msgstr "Dew"
+
+msgid "Ardósia"
+msgstr "Slate"
+
+msgid "Lume"
+msgstr "Halo"
+
+msgid "Âmbar"
+msgstr "Amber"
+
+msgid "Linho"
+msgstr "Linen"
+
+msgid "Névoa"
+msgstr "Mist"
+
+msgid "Crepúsculo"
+msgstr "Dusk"
+
+msgid "Solstício"
+msgstr "Solstice"
+
+msgid "Segue o tema claro ou escuro e o material escolhido abaixo."
+msgstr "Follows the light or dark theme and the material chosen below."
+
+msgid "Vidro claro e leitoso, com tom frio."
+msgstr "Light, milky glass with a cool tint."
+
+msgid "Azul-marinho profundo, quase opaco, sem contorno."
+msgstr "Deep navy, almost opaque, no outline."
+
+msgid "Grafite com contorno ciano."
+msgstr "Graphite with a cyan outline."
+
+msgid "Laranja quente com borda branca."
+msgstr "Warm orange with a white rim."
+
+msgid "Creme suave com borda morna."
+msgstr "Soft cream with a warm edge."
+
+msgid "Fumaça translúcida, contorno fino, sem ladrilhos."
+msgstr "Translucent smoke, thin outline, no tiles."
+
+msgid "Degradê violeta e magenta com brilho neon."
+msgstr "Violet-to-magenta gradient with a neon glow."
+
+msgid "Azul de noite de inverno com borda e brilho dourados."
+msgstr "Winter-night blue with a golden rim and glow."
+
+msgid "Personalizar este tema"
+msgstr "Customize this theme"
+
+msgid "Cor de destaque"
+msgstr "Accent color"
+
+msgid "App em foco, anel de foco e brilho."
+msgstr "Focused app, focus ring and glow."
+
+msgid "Do tema"
+msgstr "From the theme"
+
+msgid "Verde-água"
+msgstr "Teal"
+
+msgid "Violeta"
+msgstr "Violet"
+
+msgid "Rosa"
+msgstr "Pink"
+
+msgid "Laranja"
+msgstr "Orange"
+
+msgid "Contorno fino em volta da Dock."
+msgstr "Thin outline around the Dock."
+
+msgid "Brilho"
+msgstr "Glow"
+
+msgid "Halo suave na cor de destaque em volta da Dock."
+msgstr "Soft halo in the accent color around the Dock."
+
+msgid "Restaurar este tema"
+msgstr "Reset this theme"
+
+msgid "Volta destaque, fundo, opacidade, borda, brilho, cantos e indicador ao padrão."
+msgstr "Resets accent, background, opacity, border, glow, corners and indicator."
+
+msgid "Usado pelo tema Padrão."
+msgstr "Used by the Default theme."

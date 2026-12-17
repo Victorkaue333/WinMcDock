@@ -295,10 +295,8 @@ mod tests {
         let mut base = Config::default();
         base.layout.dock_height = 70.0;
         base.layout.padding = 13.0;
-        base.appearance.border_glow = true;
         let out = UiState::from_config(&base).apply(&base);
         assert_eq!(out.layout.dock_height, 70.0);
         assert_eq!(out.layout.padding, 13.0);
-        assert!(out.appearance.border_glow);
     }
 }

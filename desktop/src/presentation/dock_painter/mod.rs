@@ -13,6 +13,7 @@
 //!
 //! Values come from `tokens` (preliminary, DESIGN.md section 4); the painter hard-codes none.
 
+mod material;
 mod scene;
 mod scrim;
 mod shapes;
@@ -23,8 +24,7 @@ use std::collections::hash_map::Entry;
 
 use ab_glyph::FontVec;
 use tiny_skia::{
-    Color, FillRule, FilterQuality, GradientStop, LinearGradient, Mask, Paint, Pixmap, PixmapPaint,
-    Point, SpreadMode, Stroke, Transform,
+    Color, FillRule, FilterQuality, Mask, Paint, Pixmap, PixmapPaint, Point, Stroke, Transform,
 };
 
 use crate::core::{AppId, BgraFrame, DockItem, RgbaImage, SystemControlKind};
@@ -33,6 +33,7 @@ use scene::{FrameLayout, Slot};
 use shapes::{Symbol, draw_symbol, rrect, solid};
 use text::{FontKind, Fonts};
 
+pub use material::paint_theme_card;
 pub use scene::{
     ClockText, DockScene, DragVisual, HitTarget, Tooltip, VolumeHud, hit_test, is_magnifiable,
     item_base_size, item_specs, preferred_size, recycle_bin_icon_id,
@@ -179,104 +180,21 @@ fn vgrad(
     y0: f32,
     y1: f32,
 ) -> Paint<'static> {
-    let mut p = Paint {
-        anti_alias: true,
-        ..Paint::default()
-    };
-    match LinearGradient::new(
+    material::lgrad(
+        top,
+        bottom,
         Point::from_xy(0.0, y0),
         Point::from_xy(0.0, y1),
-        vec![
-            GradientStop::new(0.0, shapes::color(top)),
-            GradientStop::new(1.0, shapes::color(bottom)),
-        ],
-        SpreadMode::Pad,
-        Transform::identity(),
-    ) {
-        Some(s) => p.shader = s,
-        None => p.set_color(shapes::color(top)),
-    }
-    p
+    )
 }
 
 impl Ctx<'_> {
     fn shadow(&mut self, mask: &mut Option<Mask>, key: &mut Option<[i32; 5]>) {
-        let (m, p, c) = (&self.t.metrics, &self.t.palette, self.lay.capsule);
-        if p.shadow.a == 0 || m.shadow_extent <= 0.0 {
-            return;
-        }
-        let (w, h) = (self.pix.width(), self.pix.height());
-        let r = self.t.capsule_radius();
-        // Only the part outside the capsule is shaded, so the glass is not darkened from behind.
-        let k = [
-            c.l as i32 * 4,
-            c.t as i32 * 4,
-            c.r as i32 * 4,
-            c.b as i32 * 4,
-            (r * 4.0) as i32,
-        ];
-        if mask
-            .as_ref()
-            .is_none_or(|mk| mk.width() != w || mk.height() != h)
-        {
-            *mask = Mask::new(w, h);
-            *key = None;
-        }
-        let Some(mk) = mask.as_mut() else { return };
-        if *key != Some(k) {
-            mk.data_mut().fill(0);
-            if let Some(path) = rrect(c.l, c.t, c.w(), c.h(), r) {
-                mk.fill_path(&path, FillRule::Winding, true, Transform::identity());
-                mk.invert();
-            }
-            *key = Some(k);
-        }
-        let paint = solid(p.shadow);
-        const LAYERS: u32 = 4;
-        for i in 1..=LAYERS {
-            let e = m.shadow_extent * i as f32 / LAYERS as f32;
-            if let Some(path) = rrect(
-                c.l - e,
-                c.t - e + m.shadow_offset_y,
-                c.w() + 2.0 * e,
-                c.h() + 2.0 * e,
-                r + e,
-            ) {
-                self.pix.fill_path(
-                    &path,
-                    &paint,
-                    FillRule::Winding,
-                    Transform::identity(),
-                    Some(mk),
-                );
-            }
-        }
+        material::halo(self.pix, self.t, self.lay.capsule, mask, key);
     }
 
     fn capsule(&mut self) {
-        let (m, p, c) = (&self.t.metrics, &self.t.palette, self.lay.capsule);
-        let r = self.t.capsule_radius();
-        if let Some(path) = rrect(c.l, c.t, c.w(), c.h(), r) {
-            let paint = vgrad(p.capsule_top, p.capsule_bottom, c.t, c.b);
-            self.pix.fill_path(
-                &path,
-                &paint,
-                FillRule::Winding,
-                Transform::identity(),
-                None,
-            );
-        }
-        let bw = m.border_width.max(1.0);
-        let half = bw / 2.0;
-        if let Some(path) = rrect(c.l + half, c.t + half, c.w() - bw, c.h() - bw, r - half) {
-            let paint = vgrad(p.border_top, p.border_bottom, c.t, c.b);
-            let stroke = Stroke {
-                width: bw,
-                ..Stroke::default()
-            };
-            self.pix
-                .stroke_path(&path, &paint, &stroke, Transform::identity(), None);
-        }
+        material::body(self.pix, self.t, self.lay.capsule);
     }
 
     fn fill_rrect(&mut self, x: f32, y: f32, w: f32, h: f32, r: f32, col: crate::config::Rgba) {

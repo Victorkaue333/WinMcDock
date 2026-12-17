@@ -59,6 +59,7 @@ Prioridade (MoSCoW): **Deve** · **Deveria** · **Poderia** · **Pesquisa** (dep
 | RF-033 | Ilha (pílula no topo: mídia, aviso de volume, avisos recentes) | Deveria | 5 | RF-027, RF-011, PoC-11, PoC-20 |
 | RF-034 | Atualização pelo próprio app (iniciada pelo usuário) | Deveria | 0.1.0, se o ADR-019 for aceito | RF-024, ADR-019 |
 | RF-036 | Teclado e leitor de tela na Dock (modo de foco, UI Automation, alto contraste) | Deve | 0.1.0 (aprovado em 17/dez/2026) | RNF-011, ADR-022 |
+| RF-037 | Temas da Dock (galeria, Especiais, "Personalizar este tema") | Deveria | 0.1.0 (pedido do mantenedor em 17/dez/2026) | RNF-011 |
 
 Nota por plataforma: RF-016 é exclusivo do Windows (painéis do KDE e do GNOME estão fora de escopo). RF-011, RF-018 e RF-019 variam por plataforma; a matriz Suportado / Degradado / Indisponível fica em [PLATFORM-INTEGRATION](PLATFORM-INTEGRATION.md).
 
@@ -370,6 +371,16 @@ Critérios de aceite:
 - DADO um cliente UI Automation (Narrador, Inspect), QUANDO ler a Dock principal, ENTÃO encontra uma barra de ferramentas "WinMcDock" com um filho por item (divisórias fora), com nome (app, "Volume: 62%", "Relógio 10:31, …"), papel Botão (relógio: item de lista), estado em `ItemStatus` ("Aberto, fixado, em primeiro plano"), retângulo na tela e Invoke que ativa o item.
 - DADO o alto contraste do Windows ligado, QUANDO a Dock for desenhada, ENTÃO usa as cores do sistema, opacas, inclusive no anel de foco.
 - Fora desta versão: cópias da Dock nos outros monitores sem UI Automation.
+
+### RF-037 — Temas da Dock
+
+Galeria de temas próprios da Dock em Aparência, com prévia real e ajustes por cima. Pedido do mantenedor em 17/dez/2026. Spec: [`specs/temas-da-dock.md`](specs/temas-da-dock.md); tabela de temas em [`DESIGN.md`](DESIGN.md) §10.1.
+
+Critérios de aceite:
+- DADO a galeria, QUANDO o usuário escolher um cartão, ENTÃO a Dock e a prévia mudam na hora; "Padrão" mantém o material e o tema claro/escuro de antes.
+- DADO qualquer tema e ajuste (destaque, fundo, opacidade, borda, brilho, cantos, indicador), QUANDO desenhado sobre qualquer papel de parede, ENTÃO o texto fica a ≥ 4,5:1 e glifos, pontos e destaque a ≥ 3:1.
+- DADO ajustes feitos, QUANDO o usuário clicar em "Restaurar", ENTÃO os ajustes voltam ao padrão e o tema fica.
+- DADO uma config de antes dos temas, QUANDO lida, ENTÃO abre no "Padrão" com o mesmo visual.
 
 ### RF-034 — Atualização pelo próprio app (iniciada pelo usuário)
 

@@ -233,6 +233,7 @@ impl ControlCenter {
             }
         });
         pages::items::connect(&window, &shared);
+        pages::appearance::connect(&window, &shared);
         pages::about::connect(&window, &shared);
         pages::live::connect(&window, &shared);
         let s = shared.clone();
@@ -277,6 +278,7 @@ impl ControlCenter {
             .window()
             .set_size(LogicalSize::new(size.width, size.height));
         window.show().map_err(ControlCenterError::Show)?;
+        pages::appearance::set_cards(&window);
         // First real preview; later ones follow changes and resizes.
         shared.request_preview(&window);
         Ok(Self { window, shared })

@@ -9,7 +9,7 @@
 //! from the tokens: no pixel of the screen is read.
 
 use super::tokens::{Palette, contrast, luminance, over};
-use crate::config::{Preset, Rgba};
+use crate::config::Rgba;
 
 pub const TEXT_RATIO: f32 = 4.5;
 pub const GLYPH_RATIO: f32 = 3.0;
@@ -89,7 +89,7 @@ fn stack(bottom: Rgba, top: Rgba) -> Rgba {
 }
 
 /// Foregrounds and backings for the material actually drawn: call after opacity is applied.
-pub fn adapt(p: &mut Palette, preset: Preset) {
+pub fn adapt(p: &mut Palette, tiles: bool) {
     let range = Backdrop::of(p);
     let (light_text, dark_text) = (c(245, 245, 245, 255), c(20, 20, 20, 255));
     // Ties (both 1.0 at low opacity) go to the foreground that suits the material's own color.
@@ -110,7 +110,7 @@ pub fn adapt(p: &mut Palette, preset: Preset) {
     };
     p.hover_fill = veil(if light { 30 } else { 24 });
     p.pressed_fill = veil(if light { 50 } else { 40 });
-    if !matches!(preset, Preset::Minimal) {
+    if tiles {
         p.tile_fill = veil(if light { 24 } else { 14 });
         p.tile_border = veil(if light { 34 } else { 26 });
     }
@@ -148,7 +148,7 @@ pub fn adapt(p: &mut Palette, preset: Preset) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::{Appearance, Theme};
+    use crate::config::{Appearance, DockTheme, Preset, Theme};
     use crate::presentation::tokens::DockTokens;
 
     const SWATCHES: [Option<Rgba>; 6] = [
@@ -168,13 +168,55 @@ mod tests {
     const OPACITIES: [f32; 5] = [0.2, 0.4, 0.6, 0.8, 1.0];
 
     fn palette(theme: Theme, preset: Preset, background: Option<Rgba>, opacity: f32) -> Palette {
-        let a = Appearance {
+        themed(
+            DockTheme::Standard,
+            theme,
+            preset,
             background,
             opacity,
+            None,
+        )
+    }
+
+    fn themed(
+        dock_theme: DockTheme,
+        theme: Theme,
+        preset: Preset,
+        background: Option<Rgba>,
+        opacity: f32,
+        accent: Option<Rgba>,
+    ) -> Palette {
+        let a = Appearance {
+            dock_theme,
+            background,
+            opacity,
+            accent,
             ..Appearance::default()
         };
         DockTokens::for_theme(theme, preset, &a).palette
     }
+
+    /// Every Dock theme: Standard with each preset in dark and light, then the named ones.
+    fn all_themes() -> Vec<(DockTheme, Theme, Preset)> {
+        let mut v: Vec<_> = [Theme::Dark, Theme::Light]
+            .into_iter()
+            .flat_map(|t| PRESETS.map(|p| (DockTheme::Standard, t, p)))
+            .collect();
+        v.extend(
+            DockTheme::ALL[1..]
+                .iter()
+                .map(|&d| (d, Theme::Dark, Preset::default())),
+        );
+        v
+    }
+
+    /// Accent overrides: theme default, a dark one and a light one (the accent check must fall
+    /// back to the outline when the colour fades into the material).
+    const ACCENTS: [Option<Rgba>; 3] = [
+        None,
+        Some(c(0x8B, 0x5C, 0xF6, 0xFF)),
+        Some(c(0xF9, 0x73, 0x16, 0xFF)),
+    ];
 
     /// Wallpapers on a 0/64/128/192/255 RGB grid: an independent check of the range argument.
     fn wallpapers() -> impl Iterator<Item = Rgba> {
@@ -199,12 +241,14 @@ mod tests {
 
     #[test]
     fn contrast_holds_over_any_wallpaper_at_every_opacity() {
-        for theme in [Theme::Dark, Theme::Light] {
-            for preset in PRESETS {
-                for background in SWATCHES {
-                    for opacity in OPACITIES {
-                        let p = palette(theme, preset, background, opacity);
-                        let tag = format!("{theme:?} {preset:?} {background:?} {opacity}");
+        for (dock, theme, preset) in all_themes() {
+            for background in SWATCHES {
+                for opacity in OPACITIES {
+                    for accent in ACCENTS {
+                        let p = themed(dock, theme, preset, background, opacity, accent);
+                        let tag = format!(
+                            "{dock:?} {theme:?} {preset:?} {background:?} {opacity} {accent:?}"
+                        );
                         let ts = [p.text_scrim, p.hover_fill];
                         let gs = [p.glyph_scrim, p.tile_fill, p.hover_fill];
                         for layers in [&ts[..1], &ts[..]] {
@@ -230,6 +274,22 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    /// Opaque named themes read on their own: no backing pill behind the clock or the glyphs.
+    #[test]
+    fn opaque_themes_need_no_backing() {
+        for dock in [
+            DockTheme::Slate,
+            DockTheme::Halo,
+            DockTheme::Amber,
+            DockTheme::Linen,
+            DockTheme::Dusk,
+            DockTheme::Solstice,
+        ] {
+            let p = themed(dock, Theme::Dark, Preset::default(), None, 1.0, None);
+            assert_eq!((p.text_scrim.a, p.glyph_scrim.a), (0, 0), "{dock:?}");
         }
     }
 

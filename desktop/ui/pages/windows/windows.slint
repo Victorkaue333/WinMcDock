@@ -1,5 +1,6 @@
-// Janelas: how the Dock shows and handles open windows (`config.windows`, `config.indicators`,
-// `config.system_items.settings`). Every control here is live; Lixeira and Visão de Tarefas live on Itens da Dock.
+// Janelas: how the Dock shows and handles open windows (`config.windows`,
+// `config.system_items.settings`). Every control here is live; Lixeira and Visão de Tarefas live on Itens da Dock,
+// the running indicator (`config.indicators`) on Aparência, "Personalizar este tema".
 import { Tokens } from "../../tokens.slint";
 import { Settings } from "../../settings.slint";
 import { SettingsGroup, SettingsRow, SegmentedControl, Toggle } from "../../components.slint";
@@ -8,12 +9,6 @@ import { PageHeader } from "../common.slint";
 export component WindowsPage inherits VerticalLayout {
     // Index 3 of `Capabilities::entries()` is "thumbnails" (RF-019).
     private property <bool> previews-unavailable: Settings.cap-levels[3] == 2;
-    // 0 ponto, 1 linha, 2 desligado: `show-running` off wins over the style.
-    private property <int> indicator-mode: Settings.show-running ? Settings.indicator-style : 2;
-    // The segmented control assigns `selected` itself, which drops a binding; resync on outside changes.
-    changed indicator-mode => {
-        indicator.selected = self.indicator-mode;
-    }
     // Rápida 250, Normal 400, Calma 700 ms; any other stored value shows as Normal.
     private property <int> delay-mode: Settings.preview-delay == 250 ? 0 : Settings.preview-delay == 700 ? 2 : 1;
     changed delay-mode => {
@@ -53,28 +48,6 @@ export component WindowsPage inherits VerticalLayout {
                 label: @tr("Roda sobre um app");
                 checked <=> Settings.wheel-cycle;
                 toggled => {
-                    Settings.changed();
-                }
-            }
-        }
-    }
-
-    SettingsGroup {
-        title: @tr("Apps abertos");
-        SettingsRow {
-            first: true;
-            icon: "\u{E9D9}";
-            title: @tr("Indicador de app aberto");
-            description: @tr("Marca abaixo do ícone dos apps que têm janela aberta.");
-            indicator := SegmentedControl {
-                label: @tr("Indicador de app aberto");
-                options: [@tr("Ponto"), @tr("Linha"), @tr("Desligado")];
-                selected: root.indicator-mode;
-                selected-changed(i) => {
-                    Settings.show-running = i != 2;
-                    if (i != 2) {
-                        Settings.indicator-style = i;
-                    }
                     Settings.changed();
                 }
             }

@@ -1001,10 +1001,10 @@ export component ColorPicker inherits Rectangle {
     accessible-role: radio-group;
     accessible-label: root.label;
     accessible-value: root.names[root.current];
-    private property <[string]> names: [@tr("Padrão do tema"), @tr("Grafite"), @tr("Prata"), @tr("Azul")];
-    private property <[color]> colors: [Tokens.dock-default, Tokens.dock-graphite, Tokens.dock-silver, Tokens.dock-blue];
+    in property <[string]> names: [@tr("Padrão do tema"), @tr("Grafite"), @tr("Prata"), @tr("Azul")];
+    in property <[color]> colors: [Tokens.dock-default, Tokens.dock-graphite, Tokens.dock-silver, Tokens.dock-blue];
     height: 28px;
-    width: 4 * 28px + 3 * Tokens.space-2;
+    width: root.colors.length * 28px + (root.colors.length - 1) * Tokens.space-2;
     HorizontalLayout {
         spacing: Tokens.space-2;
         for c[i] in root.colors: Rectangle {
