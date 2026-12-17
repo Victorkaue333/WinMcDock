@@ -3,6 +3,7 @@
 
 use super::{ANIM_BOUNCE, App};
 use crate::animation::launch::LaunchAnim;
+use crate::animation::magnify::Layout;
 use crate::application::view;
 use crate::core::{AppId, DockItem, WindowId};
 use crate::platform::windows::window_manager::foreground_among;
@@ -26,6 +27,28 @@ impl App {
         if let Some(w) = view::wheel_window(&ids, foreground_among(&ids), notches) {
             crate::application::preview::dismiss();
             self.focus(w);
+        }
+    }
+
+    /// Moves each launching icon in the drawn layout (DIP): the bounce lifts, the pulse grows
+    /// around the icon centre, the shake slides; all in proportion to the icon size.
+    pub(super) fn apply_launches(&self, layout: &mut Layout, now: Instant) {
+        let icon = self.scene.tokens.metrics.icon_size;
+        for l in &self.launches {
+            let f = l.anim.frame_at(now.duration_since(l.start)).for_icon(icon);
+            let Some(i) = self.app_slot(&l.app_id) else {
+                continue;
+            };
+            if let (Some(x), Some(y), Some(size)) = (
+                layout.item_x.get_mut(i),
+                layout.item_y_offset.get_mut(i),
+                layout.item_size.get_mut(i),
+            ) {
+                let grow = *size * (f.scale - 1.0);
+                *size += grow;
+                *x += f.dx - grow / 2.0;
+                *y -= f.lift + grow / 2.0;
+            }
         }
     }
 

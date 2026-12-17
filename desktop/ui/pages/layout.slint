@@ -3,26 +3,15 @@ import { Settings } from "../settings.slint";
 import { Slider, SettingsGroup, SettingsRow } from "../components.slint";
 import { PageHeader } from "common.slint";
 
-// Static sketch of the 0.1.0 dock placement: centred on the bottom edge of the screen.
-component PositionSketch inherits Rectangle {
-    accessible-role: image;
-    accessible-label: @tr("Dock centralizada na borda inferior da tela");
-    width: Tokens.row-h + Tokens.space-3;
-    height: Tokens.control-h + Tokens.space-1;
-    border-width: 1px;
-    border-color: Tokens.border-subtle;
-    border-radius: Tokens.space-1;
-    Rectangle {
-        width: parent.width * 45%;
-        height: Tokens.space-1;
-        x: (parent.width - self.width) / 2;
-        y: parent.height - self.height - Tokens.space-1;
-        border-radius: self.height / 2;
-        background: Tokens.text-secondary;
-    }
-}
-
+// Slider ranges mirror the `Layout::*` range constants in src/config/schema/layout.rs.
 export component LayoutPage inherits VerticalLayout {
+    // Bar height = icon size + 2 x the room above and below the icons (`layout.dock_height`);
+    // the room is what is stored, so the bar keeps its proportions when the icon size changes.
+    private property <float> bar-height: Settings.icon-size + 2 * Settings.bar-padding;
+    // The slider assigns `value` itself, which drops a binding; resync on outside changes.
+    changed bar-height => {
+        height-slider.value = self.bar-height;
+    }
     alignment: start;
     spacing: Tokens.space-5;
     PageHeader {
@@ -31,19 +20,38 @@ export component LayoutPage inherits VerticalLayout {
     }
 
     SettingsGroup {
-        title: @tr("Geometria");
+        title: @tr("Tamanho");
         SettingsRow {
             first: true;
             icon: "\u{E740}";
             title: @tr("Tamanho dos ícones");
-            description: @tr("Tamanho de cada ícone em repouso.");
+            description: @tr("Tamanho de cada ícone em repouso. A barra acompanha.");
             Slider {
                 label: @tr("Tamanho dos ícones");
-                minimum: 40;
-                maximum: 48;
+                minimum: 24;
+                maximum: 64;
                 value <=> Settings.icon-size;
                 value-text: "\{Math.round(self.value)} DIP";
                 edited => {
+                    Settings.changed();
+                }
+            }
+        }
+
+        // Range: icon size + 2 x `Layout::BAR_PADDING` (2..=16 DIP above and below the icons).
+        SettingsRow {
+            icon: "\u{E8B3}";
+            title: @tr("Altura da barra");
+            description: @tr("Menos deixa a Dock fina, com pouco espaço acima e abaixo dos ícones; mais, encorpada.");
+            height-slider := Slider {
+                label: @tr("Altura da barra");
+                minimum: Settings.icon-size + 4;
+                maximum: Settings.icon-size + 32;
+                step: 2;
+                value: root.bar-height;
+                value-text: "\{Math.round(self.value)} DIP";
+                edited => {
+                    Settings.bar-padding = (self.value - Settings.icon-size) / 2;
                     Settings.changed();
                 }
             }
@@ -55,27 +63,9 @@ export component LayoutPage inherits VerticalLayout {
             description: @tr("Distância entre um ícone e o seguinte.");
             Slider {
                 label: @tr("Espaçamento entre ícones");
-                minimum: 6;
-                maximum: 10;
-                value <=> Settings.icon-spacing;
-                value-text: "\{Math.round(self.value)} DIP";
-                edited => {
-                    Settings.changed();
-                }
-            }
-        }
-
-        // Range: `Layout::BAR_PADDING` in config/schema.rs.
-        SettingsRow {
-            icon: "\u{E7EA}";
-            title: @tr("Folga da barra");
-            description: @tr("Espaço acima e abaixo dos ícones. Menos deixa a Dock fina; mais, encorpada.");
-            Slider {
-                label: @tr("Folga da barra");
-                minimum: 4;
+                minimum: 2;
                 maximum: 16;
-                step: 1;
-                value <=> Settings.bar-padding;
+                value <=> Settings.icon-spacing;
                 value-text: "\{Math.round(self.value)} DIP";
                 edited => {
                     Settings.changed();
@@ -88,31 +78,13 @@ export component LayoutPage inherits VerticalLayout {
         title: @tr("Posição");
         SettingsRow {
             first: true;
-            icon: "\u{E7F4}";
-            title: @tr("Borda");
-            description: Settings.primary-bar ? @tr("Fixa na borda inferior enquanto a Dock é a barra principal.") : @tr("Esquerda e direita: em breve. O monitor fica em Monitores.");
-            HorizontalLayout {
-                spacing: Tokens.space-3;
-                alignment: end;
-                Text {
-                    text: @tr("Inferior (centralizada)");
-                    color: Tokens.text-secondary;
-                    font-size: Tokens.text-body;
-                    vertical-alignment: center;
-                }
-
-                PositionSketch { }
-            }
-        }
-
-        SettingsRow {
             icon: "\u{E74B}";
             title: @tr("Margem inferior");
-            description: Settings.primary-bar ? @tr("Também define a faixa reservada da barra principal.") : @tr("Distância entre a Dock e a borda inferior da tela.");
+            description: Settings.primary-bar ? @tr("Também define a faixa reservada da barra principal.") : @tr("Distância entre a Dock e a borda inferior da tela, onde ela fica centralizada.");
             Slider {
                 label: @tr("Margem inferior");
-                minimum: 8;
-                maximum: 12;
+                minimum: 0;
+                maximum: 24;
                 value <=> Settings.bottom-margin;
                 value-text: "\{Math.round(self.value)} DIP";
                 edited => {

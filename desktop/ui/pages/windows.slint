@@ -1,5 +1,5 @@
 // Janelas: how the Dock shows and handles open windows (`config.windows`, `config.indicators`,
-// `config.system_items`: task_view, trash, settings). Every control here is live.
+// `config.system_items.settings`). Every control here is live; Lixeira and Visão de Tarefas live on Itens da Dock.
 import { Tokens } from "../tokens.slint";
 import { Settings } from "../settings.slint";
 import { SettingsGroup, SettingsRow, SegmentedControl, Toggle } from "../components.slint";
@@ -146,42 +146,12 @@ export component WindowsPage inherits VerticalLayout {
         }
 
         SettingsRow {
-            icon: "\u{E74D}";
-            title: @tr("Lixeira");
-            description: @tr("A Lixeira depois dos apps; o ícone mostra se ela tem itens. A mesma opção fica em Itens da Dock.");
-            Toggle {
-                label: @tr("Mostrar Lixeira na Dock");
-                checked <=> Settings.show-trash;
-                toggled => {
-                    Settings.changed();
-                }
-            }
-        }
-
-        SettingsRow {
             icon: "\u{E713}";
             title: @tr("Botão de configurações na Dock");
-            description: @tr("Uma engrenagem depois da Lixeira que abre esta janela, sem precisar do botão direito.");
+            description: @tr("Uma engrenagem no fim dos apps que abre esta janela, sem precisar do botão direito.");
             Toggle {
                 label: @tr("Botão de configurações na Dock");
                 checked <=> Settings.show-settings-button;
-                toggled => {
-                    Settings.changed();
-                }
-            }
-        }
-    }
-
-    SettingsGroup {
-        title: @tr("Visão de tarefas");
-        SettingsRow {
-            first: true;
-            icon: "\u{E7C4}";
-            title: @tr("Mostrar a Visão de Tarefas na Dock");
-            description: @tr("Botão que mostra as janelas abertas e as áreas de trabalho. A mesma opção fica em Itens da Dock.");
-            Toggle {
-                label: @tr("Mostrar a Visão de Tarefas na Dock");
-                checked <=> Settings.show-task-view;
                 toggled => {
                     Settings.changed();
                 }

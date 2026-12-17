@@ -151,11 +151,11 @@ impl Config {
         clamp(
             "layout.icon_size",
             &mut self.layout.icon_size,
-            40.0,
-            48.0,
+            Layout::ICON_SIZE.0,
+            Layout::ICON_SIZE.1,
             l.icon_size,
         );
-        // "Folga da barra": 4..=16 DIP above and below the icons.
+        // "Folga da barra": `Layout::BAR_PADDING` above and below the icons.
         clamp(
             "layout.dock_height",
             &mut self.layout.dock_height,
@@ -166,8 +166,8 @@ impl Config {
         clamp(
             "layout.icon_spacing",
             &mut self.layout.icon_spacing,
-            6.0,
-            10.0,
+            Layout::ICON_SPACING.0,
+            Layout::ICON_SPACING.1,
             l.icon_spacing,
         );
         clamp(
@@ -180,8 +180,8 @@ impl Config {
         clamp(
             "layout.bottom_margin",
             &mut self.layout.bottom_margin,
-            8.0,
-            12.0,
+            Layout::BOTTOM_MARGIN.0,
+            Layout::BOTTOM_MARGIN.1,
             l.bottom_margin,
         );
         clamp(
@@ -327,9 +327,9 @@ mod tests {
         });
         let fixed = c.sanitize();
         assert_eq!(fixed.len(), 6);
-        assert_eq!(c.layout.icon_size, 48.0);
-        // Bar padding floor (4 DIP) above the clamped 48 DIP icons.
-        assert_eq!(c.layout.dock_height, 56.0);
+        assert_eq!(c.layout.icon_size, 64.0);
+        // Bar padding floor (2 DIP) around the clamped 64 DIP icons.
+        assert_eq!(c.layout.dock_height, 68.0);
         assert_eq!(c.magnification.max_scale, 1.0);
         assert_eq!(c.magnification.influence_radius, 2.5);
         assert_eq!(c.appearance.opacity, 1.0);

@@ -263,8 +263,8 @@ mod tests {
         s.animations.max_scale = 900.0;
         s.general.language = 99;
         let out = s.apply(&base);
-        assert_eq!(out.layout.icon_size, 48.0);
-        assert_eq!(out.layout.icon_spacing, 6.0);
+        assert_eq!(out.layout.icon_size, 64.0);
+        assert_eq!(out.layout.icon_spacing, 2.0);
         assert_eq!(out.layout.bottom_margin, 10.0);
         assert_eq!(out.appearance.corner_radius, 24.0);
         assert_eq!(out.appearance.opacity, 1.0);

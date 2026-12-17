@@ -288,7 +288,7 @@ mod tests {
         );
         let l = load(&dir.0);
         assert_eq!(l.source, LoadSource::Primary);
-        assert_eq!(l.config.layout.icon_size, 48.0);
+        assert_eq!(l.config.layout.icon_size, 64.0);
         assert_eq!(l.config.magnification.max_scale, 2.0);
     }
 

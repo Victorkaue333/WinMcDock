@@ -485,6 +485,42 @@ mod tests {
         assert!(!m.tick(ms(16)));
     }
 
+    /// UI audit: the biggest icon must be the one under the pointer (the one hit-testing and
+    /// the tooltip pick), for Lente and Crescer, across mixed item sizes and the gaps.
+    #[test]
+    fn largest_icon_is_the_one_under_the_pointer() {
+        let specs: Vec<_> = (0..12)
+            .map(|i| ItemSpec {
+                base_size: if i % 5 == 4 { 32.0 } else { 44.0 },
+                magnifiable: i % 5 != 4,
+            })
+            .collect();
+        for grow_only in [false, true] {
+            let mut m = Magnifier::new(MagnifyParams {
+                grow_only,
+                ..MagnifyParams::for_icon_size(44.0)
+            });
+            m.set_items(&specs, 8.0);
+            let total = m.rest_layout().total_width;
+            for step in 0..=400 {
+                let x = total * step as f32 / 400.0;
+                let Some(under) = m.hit_test(x).filter(|&i| specs[i].magnifiable) else {
+                    continue;
+                };
+                m.set_pointer(Some(x));
+                settle(&mut m);
+                let s = m.scales();
+                let top = (0..s.len()).max_by(|&a, &b| s[a].total_cmp(&s[b])).unwrap();
+                assert!(
+                    s[under] >= s[top] - 1e-4,
+                    "grow_only={grow_only} x={x}: under {under} ({}) < top {top} ({})",
+                    s[under],
+                    s[top]
+                );
+            }
+        }
+    }
+
     #[test]
     fn grow_only_ignores_non_magnifiable_items() {
         let mut m = Magnifier::new(MagnifyParams {
