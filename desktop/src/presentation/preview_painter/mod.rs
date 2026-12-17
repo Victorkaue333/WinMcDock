@@ -29,6 +29,7 @@ use text::{FontKind, Fonts};
 
 pub use super::dock_painter::PainterError;
 use super::island_painter::P;
+use super::tokens::DockTokens;
 
 /// Pointer away from both the icon and the popup before it closes.
 pub const GRACE: Duration = Duration::from_millis(300);
@@ -84,7 +85,7 @@ pub struct PreviewMetrics {
     pub media_button: f32,
     pub media_gap: f32,
     pub media_pad_bottom: f32,
-    /// Space between the popup and the Dock frame.
+    /// Space between the popup and the capsule (or the magnified icon), see [`anchor_in_frame`].
     pub gap_above_dock: f32,
 }
 
@@ -113,7 +114,7 @@ pub const PM: PreviewMetrics = PreviewMetrics {
     media_button: 30.0,
     media_gap: 16.0,
     media_pad_bottom: 10.0,
-    gap_above_dock: 4.0,
+    gap_above_dock: 10.0,
 };
 
 /// Rectangle in physical px of the popup frame.
@@ -333,8 +334,22 @@ pub fn fit(source: (u32, u32), bx: Rect) -> Rect {
     }
 }
 
+/// Px below the Dock frame top that the popup's gap is measured from: the capsule top, or the
+/// hovered icon's fully magnified top when that is higher. The frame itself starts much higher
+/// (tooltip and magnification headroom), so anchoring to it left the popup floating.
+/// `t`: Dock tokens at the Dock's DPI (`DockTokens::scaled`). Same geometry as the Dock painter.
+pub fn anchor_in_frame(t: &DockTokens) -> f32 {
+    let m = &t.metrics;
+    let below = m.shadow_extent + m.shadow_offset_y;
+    let capsule_top = (t.headroom() + m.dock_height + below).ceil() - below - m.dock_height;
+    let icon_top = capsule_top + (m.dock_height - m.icon_size) / 2.0
+        - m.icon_lift
+        - m.icon_size * (t.max_scale - 1.0);
+    capsule_top.min(icon_top)
+}
+
 /// Top-left of a `size` popup centred on `anchor_x` with its bottom `gap` px above
-/// `anchor_top` (the Dock frame top), kept inside `work` (x, y, w, h). Physical px.
+/// `anchor_top` (screen y of [`anchor_in_frame`]), kept inside `work` (x, y, w, h). Physical px.
 pub fn place(
     anchor_x: i32,
     anchor_top: i32,
