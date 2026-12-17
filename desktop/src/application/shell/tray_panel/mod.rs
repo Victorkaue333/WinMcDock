@@ -17,7 +17,9 @@ use crate::core::tray_panel::{
     apply_device_change, foreground_closes, merge_networks, place_panel, press_closes,
     system_default_moved, try_or_fallback, wifi_click,
 };
-use crate::core::{BgraFrame, Command, DockItem, PlatformEvent, SystemControlKind, SystemSurface};
+use crate::core::{
+    BgraFrame, Command, DockItem, PlatformEvent, SystemControlKind, SystemSurface, WindowId,
+};
 use crate::platform::windows::bluetooth::{self, RadioType};
 use crate::platform::windows::tray_panel_window::{
     PanelInput, PanelKey, TrayPanelWindow, cursor_pos, foreground_window, restore_foreground,
@@ -50,6 +52,9 @@ pub(super) struct TrayPanels {
     /// Coalescing volume writer for slider drags (one worker, latest value wins).
     volume_tx: Option<Sender<f32>>,
     buf: Vec<u8>,
+    /// Last app window that was in front: the foreground's way back on Esc when the window in
+    /// front at open is hidden or gone.
+    last_app: Option<WindowId>,
 }
 
 struct OpenPanel {
@@ -430,10 +435,17 @@ impl App {
         self.tray_panels.seq += 1;
         self.stop_tray_watchers();
         debug!(kind = ?o.kind, restore, "tray panel closed");
+        let fallback = self.last_open_app();
         if let Some(w) = &mut self.tray_panels.window {
             // Before hiding: only the foreground owner may hand the foreground on.
-            if restore && w.is_foreground() {
-                restore_foreground(o.previous);
+            // After the "^" flyout the hidden taskbar or Quick Settings held the foreground at
+            // open: those cannot take it back, the last app window can.
+            if restore
+                && w.is_foreground()
+                && !restore_foreground(o.previous)
+                && let Some(app) = fallback
+            {
+                restore_foreground(app);
             }
             w.hide();
         }
@@ -487,7 +499,20 @@ impl App {
     }
 
     /// Platform dispatcher hook (`on_platform`): live volume, and closing on display changes.
+    /// The last app window that was in front, if it is still open and not minimized.
+    fn last_open_app(&self) -> Option<isize> {
+        let id = self.tray_panels.last_app?;
+        self.state
+            .windows()
+            .iter()
+            .any(|w| w.id == id && !w.is_minimized)
+            .then_some(id.0 as usize as isize)
+    }
+
     pub(super) fn tray_panel_on_platform(&mut self, event: &PlatformEvent) {
+        if let PlatformEvent::ForegroundChanged(Some(id)) = event {
+            self.tray_panels.last_app = Some(*id);
+        }
         match event {
             PlatformEvent::VolumeChanged { .. }
                 if self

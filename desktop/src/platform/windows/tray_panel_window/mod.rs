@@ -240,15 +240,17 @@ pub fn foreground_window() -> isize {
 /// Gives the foreground back to `hwnd` (the window that had it before the panel opened).
 /// Never to a hidden window: focusing the hidden taskbar (it keeps the foreground after its
 /// flyout closes) makes Explorer show it again under the "barra principal" mode.
-pub fn restore_foreground(hwnd: isize) {
+/// False when `hwnd` is hidden or gone, so the caller can pick another window.
+pub fn restore_foreground(hwnd: isize) -> bool {
     // SAFETY: read-only query; a stale handle reads as not visible.
     if hwnd == 0 || !unsafe { IsWindowVisible(HWND(hwnd as *mut c_void)) }.as_bool() {
-        return;
+        return false;
     }
     // SAFETY: a stale handle just fails; we are the foreground process, so it is allowed.
     if !unsafe { SetForegroundWindow(HWND(hwnd as *mut c_void)) }.as_bool() {
         tracing::debug!("foreground not restored after the tray panel");
     }
+    true
 }
 
 /// Mouse position in physical screen px.

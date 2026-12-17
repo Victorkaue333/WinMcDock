@@ -115,8 +115,12 @@ impl App {
                 kind @ (SystemControlKind::Volume
                 | SystemControlKind::Network
                 | SystemControlKind::Language),
-            ) => self.toggle_tray_panel(kind, i),
+            ) => {
+                self.hide_tooltips();
+                self.toggle_tray_panel(kind, i)
+            }
             DockItem::SystemControl(SystemControlKind::TrayOverflow) => {
+                self.hide_tooltips();
                 self.command(Command::OpenTrayOverflow)
             }
             DockItem::SystemControl(kind) => self.command(Command::OpenControlCenter {
@@ -126,6 +130,14 @@ impl App {
             DockItem::Clock | DockItem::Divider => {}
             DockItem::Minimized { window, .. } => self.restore_window(window),
         }
+    }
+
+    /// The item's name gives way to the flyout or panel its click opens; it comes back on the
+    /// next hover change, so it cannot outlive them.
+    fn hide_tooltips(&mut self) {
+        self.scene.tooltip = None;
+        self.multi.clear_tooltips();
+        self.kick();
     }
 
     /// Taskbar semantics (`view::click_action`), with the foreground read at click time.

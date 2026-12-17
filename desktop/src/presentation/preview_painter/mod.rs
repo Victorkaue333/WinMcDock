@@ -567,7 +567,7 @@ pub fn hit_test(lay: &PreviewLayout, x: i32, y: i32) -> Option<PreviewHit> {
 }
 
 /// One window card. `source`: the live thumbnail's source size (DWM draws it over the
-/// `thumb` box); `None` = no live thumbnail (minimized or refused, RF-019 fallback).
+/// `thumb` box); `None` = no live thumbnail (gone or refused, RF-019 fallback).
 pub struct PreviewCard<'a> {
     pub title: &'a str,
     /// Second line of a compact card (the app name).

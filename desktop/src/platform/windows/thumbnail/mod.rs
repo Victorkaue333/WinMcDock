@@ -30,11 +30,10 @@ use windows::Win32::UI::Controls::WM_MOUSELEAVE;
 use windows::Win32::UI::Input::KeyboardAndMouse::{TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent};
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, GWLP_USERDATA, GetWindowLongPtrW, HWND_TOPMOST,
-    IDC_ARROW, IsIconic, IsWindow, LoadCursorW, MA_NOACTIVATE, RegisterClassExW, SW_HIDE,
-    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SetWindowLongPtrW, SetWindowPos,
-    ShowWindow, ULW_ALPHA, UpdateLayeredWindow, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEACTIVATE,
-    WM_MOUSEMOVE, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
-    WS_POPUP,
+    IDC_ARROW, IsWindow, LoadCursorW, MA_NOACTIVATE, RegisterClassExW, SW_HIDE, SWP_NOACTIVATE,
+    SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SetWindowLongPtrW, SetWindowPos, ShowWindow, ULW_ALPHA,
+    UpdateLayeredWindow, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WNDCLASSEXW,
+    WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 use windows::core::{PCWSTR, w};
 
@@ -105,8 +104,9 @@ impl PreviewWindow {
     }
 
     /// Replaces the registered thumbnails with one per window, in order. Returns each
-    /// source's size in physical px, or `None` when it has no live thumbnail (minimized,
-    /// gone, or refused): the caller draws the fallback card for those.
+    /// source's size in physical px, or `None` when it has no live thumbnail (gone or
+    /// refused): the caller draws the fallback card for those. A minimized window keeps its
+    /// last frame in DWM, at its restored size, like the taskbar's previews (measured).
     pub fn register(&mut self, windows: &[WindowId]) -> Vec<Option<(u32, u32)>> {
         self.unregister_all();
         let mut sizes = Vec::with_capacity(windows.len());
@@ -120,9 +120,8 @@ impl PreviewWindow {
 
     fn register_one(&self, id: WindowId) -> (Option<isize>, Option<(u32, u32)>) {
         let source = hwnd_of(id);
-        // SAFETY: both are read-only queries that accept any handle value.
-        let usable = unsafe { IsWindow(Some(source)).as_bool() && !IsIconic(source).as_bool() };
-        if !usable {
+        // SAFETY: read-only query that accepts any handle value.
+        if !unsafe { IsWindow(Some(source)) }.as_bool() {
             return (None, None);
         }
         // SAFETY: destination is our live top-level window, source a live window checked above.
@@ -553,6 +552,96 @@ mod tests {
             }
         }
         BgraFrame::new(w, h, px).expect("frame size")
+    }
+
+    /// Which tracked windows get a live thumbnail, on the hidden popup (nothing is shown).
+    /// Prints class, exe and the result; never titles.
+    #[test]
+    #[ignore = "reads this PC's windows; run with --ignored"]
+    fn register_every_tracked_window() {
+        let mut win = PreviewWindow::create(|_| {}).expect("popup");
+        for w in WindowsPlatform.windows().expect("window list") {
+            let size = win.register(&[w.id])[0];
+            // SAFETY: our hidden popup and a live window; unregistered right after the query.
+            let raw = unsafe {
+                DwmRegisterThumbnail(win.hwnd, hwnd_of(w.id)).map(|t| {
+                    let s = DwmQueryThumbnailSourceSize(t).map(|s| (s.cx, s.cy));
+                    let _ = DwmUnregisterThumbnail(t);
+                    s
+                })
+            };
+            println!(
+                "{:<40} min={} exe={:?} -> {size:?} raw={raw:?}",
+                class_of(hwnd_of(w.id)),
+                w.is_minimized,
+                w.exe
+                    .as_ref()
+                    .map(|e| e.as_str().rsplit('\\').next().unwrap_or(""))
+            );
+        }
+        win.hide();
+    }
+
+    /// Does DWM draw a minimized window's last frame? Our popup shows its thumbnail for well
+    /// under a second; only the share of non-background pixels is printed, no image is kept.
+    #[test]
+    #[ignore = "opens a real popup on the desktop"]
+    fn minimized_window_thumbnail_has_content() {
+        let mut win = PreviewWindow::create(|_| {}).expect("popup");
+        for source in WindowsPlatform.windows().expect("window list") {
+            if source.is_minimized {
+                let size = win.register(&[source.id])[0];
+                println!(
+                    "minimized {} {size:?}: {}",
+                    class_of(hwnd_of(source.id)),
+                    measure_box(&mut win)
+                );
+            }
+        }
+    }
+
+    /// Shows `win` with its first registered thumbnail at a fixed spot and returns the share
+    /// of the thumbnail box that is content, black or background, and its colour count.
+    fn measure_box(win: &mut PreviewWindow) -> String {
+        let hole = PhysicalRect {
+            x: 12,
+            y: 12,
+            width: 336,
+            height: 174,
+        };
+        let bounds = PhysicalRect {
+            x: 40,
+            y: 40,
+            width: 360,
+            height: 200,
+        };
+        win.present(&frame(360, 200, hole), bounds, 255)
+            .expect("present");
+        win.place(&[Some(hole)], 255);
+        pump_for(Duration::from_millis(250));
+        let script = format!(
+            "Add-Type -AssemblyName System.Drawing; $b=New-Object System.Drawing.Bitmap {w},{h}; \
+             $g=[System.Drawing.Graphics]::FromImage($b); $g.CopyFromScreen({x},{y},0,0,$b.Size); \
+             $n=0; $k=0; $c=@{{}}; for($i=0;$i -lt {w};$i+=2){{for($j=0;$j -lt {h};$j+=2){{ \
+             $p=$b.GetPixel($i,$j); $c[[int]($p.R/16)*256+[int]($p.G/16)*16+[int]($p.B/16)]=1; \
+             if($p.R+$p.G+$p.B -lt 30){{$k++}} \
+             elseif([Math]::Abs($p.R-90)+[Math]::Abs($p.G-90)+[Math]::Abs($p.B-90) -gt 12){{$n++}}}}}}; \
+             $t=({w}/2)*({h}/2); 'content ' + [Math]::Round(100*$n/$t,1) + '% black ' + \
+             [Math]::Round(100*$k/$t,1) + '% colours ' + $c.Count",
+            w = hole.width,
+            h = hole.height,
+            x = bounds.x + hole.x,
+            y = bounds.y + hole.y
+        );
+        use std::os::windows::process::CommandExt;
+        // CREATE_NO_WINDOW: no console window may appear on the maintainer's desktop.
+        let out = std::process::Command::new("powershell")
+            .args(["-NoProfile", "-Command", &script])
+            .creation_flags(0x0800_0000)
+            .output()
+            .expect("powershell");
+        win.hide();
+        String::from_utf8_lossy(&out.stdout).trim().to_owned()
     }
 
     /// PoC-13: a live thumbnail of a visible window in our layered popup, shown ~2 s without
