@@ -23,14 +23,10 @@ impl Ctx<'_> {
             });
         let Some((l, r)) = span else { return };
         let (m, c) = (self.t.metrics, self.lay.capsule);
-        self.fill_rrect(
-            l,
-            c.t + m.divider_inset * 0.5,
-            r - l,
-            c.h() - m.divider_inset,
-            m.indicator_bottom_inset * 1.5,
-            col,
-        );
+        let h = c.h() - m.divider_inset;
+        // Rounded like the capsule, so it never reads as a hard box on light backgrounds.
+        let radius = (self.t.capsule_radius() - m.divider_inset * 0.5).clamp(0.0, h / 2.0);
+        self.fill_rrect(l, c.t + m.divider_inset * 0.5, r - l, h, radius, col);
     }
 
     /// Backing behind one glyph-like shape, `pad` px larger on every side.

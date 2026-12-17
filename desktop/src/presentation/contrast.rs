@@ -116,14 +116,14 @@ pub fn adapt(p: &mut Palette, preset: Preset) {
     }
     p.hud_track = veil(if light { 60 } else { 44 });
 
-    // Worst veil under a glyph: a tile with the pressed highlight on it.
-    let glyph_veil = stack(p.tile_fill, p.pressed_fill);
-    p.text_scrim = scrim(range, ink, primary, p.pressed_fill, TEXT_RATIO);
+    // Lasting states only: hover (and a tile under tile glyphs). The pressed flash is momentary.
+    let glyph_veil = stack(p.tile_fill, p.hover_fill);
+    p.text_scrim = scrim(range, ink, primary, p.hover_fill, TEXT_RATIO);
     p.glyph_scrim = scrim(range, ink, primary, glyph_veil, GLYPH_RATIO);
     let (text_bg, glyph_bg) = (range.under(p.text_scrim), range.under(p.glyph_scrim));
 
     p.text_primary = primary;
-    p.text_secondary = if text_bg.worst_veiled(secondary, p.pressed_fill) >= TEXT_RATIO {
+    p.text_secondary = if text_bg.worst_veiled(secondary, p.hover_fill) >= TEXT_RATIO {
         secondary
     } else {
         primary
@@ -205,8 +205,8 @@ mod tests {
                     for opacity in OPACITIES {
                         let p = palette(theme, preset, background, opacity);
                         let tag = format!("{theme:?} {preset:?} {background:?} {opacity}");
-                        let ts = [p.text_scrim, p.pressed_fill];
-                        let gs = [p.glyph_scrim, p.tile_fill, p.pressed_fill];
+                        let ts = [p.text_scrim, p.hover_fill];
+                        let gs = [p.glyph_scrim, p.tile_fill, p.hover_fill];
                         for layers in [&ts[..1], &ts[..]] {
                             let clock = brute(&p, layers, p.text_primary);
                             let date = brute(&p, layers, p.text_secondary);
@@ -258,13 +258,18 @@ mod tests {
                         let bare_old = |fg: Rgba| brute(&p, &[], fg);
                         println!(
                             "{theme:?} {preset:?} bg{bi} {:>3}%: no backing, best fg: clock {:.2} date {:.2} \
-                             after clock {:.2} date {:.2} glyph {:.2} | scrim text a={} glyph a={}",
+                             after clock {:.2} date {:.2} glyph {:.2} start-logo {:.2} | scrim text a={} glyph a={}",
                             (opacity * 100.0) as u32,
                             bare_old(c(245, 245, 245, 255)).max(bare_old(c(20, 20, 20, 255))),
                             bare_old(c(200, 200, 200, 255)).max(bare_old(c(70, 70, 70, 255))),
                             brute(&p, &[p.text_scrim], p.text_primary),
                             brute(&p, &[p.text_scrim], p.text_secondary),
                             brute(&p, &[p.glyph_scrim], p.glyph),
+                            brute(&p, &[p.glyph_scrim], p.start_top).min(brute(
+                                &p,
+                                &[p.glyph_scrim],
+                                p.start_bottom
+                            )),
                             p.text_scrim.a,
                             p.glyph_scrim.a,
                         );
