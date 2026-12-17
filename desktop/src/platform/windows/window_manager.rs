@@ -175,6 +175,32 @@ fn window_aumid(hwnd: HWND) -> Option<String> {
     }
 }
 
+// appmodel.h, kernel32; declared here to avoid the `Win32_Storage_Packaging_Appx` feature.
+#[link(name = "kernel32", kind = "raw-dylib")]
+unsafe extern "system" {
+    fn GetApplicationUserModelId(
+        process: windows::Win32::Foundation::HANDLE,
+        length: *mut u32,
+        id: PWSTR,
+    ) -> i32;
+}
+
+/// AppUserModelID of a packaged process (Store/MSIX apps such as WhatsApp or Claude), which
+/// the shell uses for windows that set none themselves. `None` for unpackaged processes.
+fn process_aumid(pid: u32) -> Option<String> {
+    // SAFETY: the process handle is closed before returning; `len` carries the buffer
+    // capacity in and the written length (with the terminating null) out.
+    unsafe {
+        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+        let mut buf = [0u16; 256];
+        let mut len = buf.len() as u32;
+        let rc = GetApplicationUserModelId(process, &raw mut len, PWSTR(buf.as_mut_ptr()));
+        let _ = CloseHandle(process);
+        let len = (len as usize).min(buf.len()).saturating_sub(1);
+        (rc == 0).then(|| String::from_utf16_lossy(&buf[..len]))
+    }
+}
+
 fn process_image_path(pid: u32) -> Option<String> {
     // SAFETY: the process handle is closed before returning; the buffer outlives the call
     // and `len` carries its capacity in and the written length out.
@@ -208,7 +234,7 @@ pub(super) fn window_info(hwnd: HWND, exclude_pid: u32, foreground: HWND) -> Opt
     if !is_app_window(&traits, exclude_pid) {
         return None;
     }
-    let aumid = window_aumid(hwnd);
+    let aumid = window_aumid(hwnd).or_else(|| process_aumid(traits.pid));
     let exe = process_image_path(traits.pid);
     let Some(app_id) = app_id_from(aumid.as_deref(), exe.as_deref()) else {
         debug!(
@@ -433,6 +459,11 @@ pub(super) mod test_window {
 mod tests {
     use super::*;
     use std::time::{Duration, Instant};
+
+    #[test]
+    fn unpackaged_process_has_no_app_user_model_id() {
+        assert_eq!(process_aumid(own_pid()), None);
+    }
 
     fn app_traits() -> WindowTraits {
         WindowTraits {

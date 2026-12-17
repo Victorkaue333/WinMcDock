@@ -8,7 +8,8 @@ use crate::animation::magnify::MagnifyParams;
 use crate::animation::motion::{MagnifyMode, MotionPolicy, ReducedMagnify, ReducedMotion};
 use crate::config::{self, Config, Theme};
 use crate::core::{
-    AppId, AudioState, DockItem, LaunchTarget, PinnedApp, SystemControlKind, WindowId,
+    AppId, AudioState, DockItem, LaunchTarget, PinnedApp, RgbaImage, SystemControlKind,
+    SystemSurface, WindowId,
 };
 use crate::icons;
 use crate::platform::{CatalogEntry, PhysicalRect};
@@ -93,8 +94,11 @@ pub fn icon_px(cfg: &Config, scale: f32) -> u32 {
 pub fn icon_stamp(file: Option<(u64, u64)>, theme: icons::TileTheme) -> u64 {
     let (mtime, len) = file.unwrap_or((0, 0));
     let theme_bit = u64::from(theme == icons::TileTheme::Light) << 63;
-    (mtime.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ len) ^ theme_bit
+    (mtime.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ len) ^ theme_bit ^ ICON_CACHE_GENERATION
 }
+
+/// Bumped when cached icons may be wrong: 1 drops tiles cached around blank icons.
+const ICON_CACHE_GENERATION: u64 = 1;
 
 /// Pointer x in frame pixels → magnifier x in DIP, relative to the rest layout's left edge.
 /// Mirrors the painter, which centers the rest layout horizontally in the frame.
@@ -196,6 +200,8 @@ pub enum MenuAction {
     MoveRight(AppId),
     OpenRecycleBin,
     EmptyRecycleBin,
+    /// Windows' own sound, Bluetooth and network UI (control chip menu).
+    System(SystemSurface),
     DockOptions,
 }
 
@@ -268,6 +274,18 @@ pub fn context_menu(item: &DockItem, facts: &AppMenuFacts) -> Vec<MenuLine> {
             out.push(line("Esvaziar Lixeira", *full, MenuAction::EmptyRecycleBin));
             out.push(None);
         }
+        DockItem::SystemControl(_) => {
+            for (label, surface) in [
+                ("Dispositivos de saída", SystemSurface::SoundOutput),
+                ("Mixer de volume", SystemSurface::VolumeMixer),
+                ("Bluetooth", SystemSurface::Bluetooth),
+                ("Configurações de som", SystemSurface::SoundSettings),
+                ("Rede e Internet", SystemSurface::NetworkSettings),
+            ] {
+                out.push(line(label, true, MenuAction::System(surface)));
+            }
+            out.push(None);
+        }
         _ => {}
     }
     out.push(line("Opções da Dock…", true, MenuAction::DockOptions));
@@ -323,6 +341,17 @@ pub fn hud_opacity(
 /// RGBA buffer with nothing visible (every alpha 0): a failed icon conversion.
 pub fn fully_transparent(rgba: &[u8]) -> bool {
     rgba.as_chunks::<4>().0.iter().all(|p| p[3] == 0)
+}
+
+/// First icon source that loads and shows something. An all-transparent icon counts as
+/// missing, so the next source (the exe's icon) is tried instead of drawing an empty tile.
+pub fn visible_icon<E>(
+    sources: impl IntoIterator<Item = Result<RgbaImage, E>>,
+) -> Option<RgbaImage> {
+    sources
+        .into_iter()
+        .filter_map(Result::ok)
+        .find(|i| !fully_transparent(i.pixels()))
 }
 
 /// New master volume after `delta` wheel units (120 per notch), 2% per notch.
@@ -658,6 +687,26 @@ mod tests {
             labels(&context_menu(&DockItem::Clock, &AppMenuFacts::default())),
             l(&[("Opções da Dock…", true)])
         );
+        let chip = context_menu(
+            &DockItem::SystemControl(SystemControlKind::Volume),
+            &AppMenuFacts::default(),
+        );
+        assert_eq!(
+            labels(&chip),
+            l(&[
+                ("Dispositivos de saída", true),
+                ("Mixer de volume", true),
+                ("Bluetooth", true),
+                ("Configurações de som", true),
+                ("Rede e Internet", true),
+                ("-", true),
+                ("Opções da Dock…", true)
+            ])
+        );
+        assert!(matches!(
+            chip[0],
+            Some((_, _, MenuAction::System(SystemSurface::SoundOutput)))
+        ));
     }
 
     #[test]
@@ -788,6 +837,15 @@ mod tests {
     fn blank_icons_are_detected() {
         assert!(fully_transparent(&[9, 9, 9, 0, 1, 2, 3, 0]));
         assert!(!fully_transparent(&[0, 0, 0, 0, 0, 0, 0, 1]));
+    }
+
+    #[test]
+    fn blank_icon_falls_back_to_the_next_source() {
+        let img = |a: u8| RgbaImage::new(1, 1, vec![1, 2, 3, a]).unwrap();
+        let exe = img(255);
+        let got = visible_icon([Ok::<_, ()>(img(0)), Err(()), Ok(exe.clone())]);
+        assert_eq!(got, Some(exe));
+        assert_eq!(visible_icon([Ok::<_, ()>(img(0)), Err(())]), None);
     }
 
     #[test]

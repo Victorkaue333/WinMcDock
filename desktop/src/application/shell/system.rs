@@ -4,8 +4,9 @@ use super::{ANIM_HUD, App, log_err, with_app};
 use crate::animation::clock::Animation;
 use crate::application::view;
 use crate::config::{Config, Theme};
-use crate::core::{DockItem, SystemControlKind};
+use crate::core::{DockItem, SystemControlKind, SystemSurface};
 use crate::platform::windows::events::{self, PlatformCommand};
+use crate::platform::windows::launcher;
 use crate::platform::windows::shell_keys::{self, ShellSurface};
 use crate::platform::windows::tray::{TrayAction, TrayMenuState};
 use crate::presentation::dock_painter::{ClockText, VolumeHud};
@@ -135,14 +136,78 @@ pub(super) struct Hud {
     hiding_at: Option<Instant>,
 }
 
-/// The hidden-icons chevron opens the flyout of the native taskbar (Win+B, Enter); with the
-/// taskbar hidden ("barra principal") that flyout does not open, so the chevron is not shown.
+/// The hidden-icons chevron opens the flyout of the native taskbar (Win+B, Enter) in every
+/// mode; `shell_keys` briefly reveals a hidden taskbar for it.
 pub(super) fn tray_chevron(cfg: &Config) -> bool {
-    cfg.system_items.tray_overflow && !cfg.behavior.hide_native_taskbar
+    cfg.system_items.tray_overflow
+}
+
+impl App {
+    /// The hidden-icons flyout, moved above our chevron (not the native taskbar's spot).
+    pub(super) fn open_tray_overflow(&self) {
+        let anchor = self.chevron_anchor();
+        super::background("tray-overflow", move || {
+            info!(?anchor, "tray overflow requested");
+            log_err(
+                "open tray overflow",
+                shell_keys::open_flyout_at(ShellSurface::TrayOverflow, anchor).map(|_| ()),
+            );
+        });
+    }
+
+    /// Screen point above the chevron: its center x and the Dock's top minus the tooltip gap.
+    fn chevron_anchor(&self) -> Option<shell_keys::FlyoutAnchor> {
+        let i = self
+            .scene
+            .items
+            .iter()
+            .position(|it| *it == DockItem::SystemControl(SystemControlKind::TrayOverflow))?;
+        let rest = self.magnifier.rest_layout();
+        let s = self.scene.scale;
+        let center = rest.item_x.get(i)? + rest.item_size.get(i)? / 2.0;
+        let gap = self.scene.tokens.metrics.tooltip_gap * s;
+        Some(shell_keys::FlyoutAnchor {
+            center_x: screen_x(self.bounds.x, self.frame_w, rest.total_width, center, s),
+            bottom: self.bounds.y + (self.capsule_top_px() - gap).round() as i32,
+        })
+    }
+}
+
+/// Screen x of a rest-layout point (`center` DIP from the row's left edge): the row is
+/// centred in the Dock frame (`frame_w` px, left edge `frame_x`), as the previews place it.
+fn screen_x(frame_x: i32, frame_w: u32, row_w: f32, center: f32, scale: f32) -> i32 {
+    frame_x + (frame_w as f32 / 2.0 + (center - row_w / 2.0) * scale).round() as i32
+}
+
+/// The pill's right-click shortcuts open Settings pages. The Windows flyouts
+/// (`shell_keys::ShellSurface::{SoundOutput, QuickSettings, InputSwitcher}`) stay unused:
+/// they anchor to the native taskbar's spot, not the Dock.
+pub(super) fn open_system_surface(surface: SystemSurface) {
+    info!(?surface, "system surface requested");
+    // ShellExecute can stall on a cold Settings start; keep it off the UI thread.
+    super::background("system-surface", move || {
+        let uri = std::path::Path::new(surface.settings_uri());
+        log_err("open settings page", launcher::shell_open(uri));
+    });
 }
 
 /// Start, Search, Task View by their shortcut; `SendInput` does not block.
 pub(super) fn open_shell(surface: ShellSurface) {
     info!(?surface, "shell surface requested");
     log_err("open shell surface", shell_keys::open(surface));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::screen_x;
+
+    #[test]
+    fn chevron_anchor_is_in_screen_coordinates() {
+        // Dock frame at x=190, 1540 px wide, 1.0x; row 1000 DIP, chevron centre 900 DIP.
+        assert_eq!(screen_x(190, 1540, 1000.0, 900.0, 1.0), 190 + 770 + 400);
+        // Same row at 1.5x on a monitor left of the primary.
+        assert_eq!(screen_x(-1920, 1800, 1000.0, 900.0, 1.5), -1920 + 900 + 600);
+        // The row's centre is the frame's centre.
+        assert_eq!(screen_x(0, 1000, 600.0, 300.0, 1.25), 500);
+    }
 }

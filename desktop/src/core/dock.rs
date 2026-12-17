@@ -16,12 +16,13 @@ pub enum SystemControlKind {
 }
 
 impl SystemControlKind {
-    /// Display order; the hidden-icons chevron sits left of the volume chip, as on the taskbar.
+    /// Display order inside the control chip: hidden-icons chevron, then network, volume,
+    /// microphone, language, battery (maintainer's order, 17/dez/2026).
     pub const ALL: [Self; 6] = [
         Self::TrayOverflow,
+        Self::Network,
         Self::Volume,
         Self::Microphone,
-        Self::Network,
         Self::Language,
         Self::Battery,
     ];
@@ -942,6 +943,39 @@ mod tests {
             &discord_exe,
         )));
         assert_eq!(groups(&s2)[0].2, vec![7]);
+    }
+
+    #[test]
+    fn store_and_catalog_pins_light_up_and_others_show_unpinned() {
+        let whatsapp = "5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App";
+        let wa_exe = r"C:\Program Files\WindowsApps\5319275A.WhatsAppDesktop_2.0_x64__cv1g1gvanyjgm\WhatsApp.Root.exe";
+        let tg = r"C:\Users\someone\AppData\Roaming\Telegram Desktop\Telegram.exe";
+        let store = PinnedApp {
+            app_id: AppId::from_app_user_model_id(whatsapp),
+            display_name: "WhatsApp".into(),
+            target: LaunchTarget::AppUserModelId {
+                id: whatsapp.into(),
+            },
+        };
+        // Catalog pin: AUMID identity, exe target resolved from its Start menu shortcut.
+        let telegram = exe_pin("Telegram.TelegramDesktop", "Telegram", tg, &[]);
+        let mut s = DockState::new(vec![store, telegram], &Capabilities::none("t"));
+        for w in [
+            // Packaged app: the platform reports the package's AUMID as its identity.
+            win(1, whatsapp, wa_exe),
+            win(2, tg, tg),
+            win(3, r"C:\Tools\notes.exe", r"C:\Tools\notes.exe"),
+        ] {
+            s.apply(&PlatformEvent::WindowCreated(w));
+        }
+        assert_eq!(
+            groups(&s),
+            [
+                (whatsapp.into(), true, vec![1]),
+                ("Telegram.TelegramDesktop".into(), true, vec![2]),
+                (r"c:\tools\notes.exe".into(), false, vec![3]),
+            ]
+        );
     }
 
     #[test]

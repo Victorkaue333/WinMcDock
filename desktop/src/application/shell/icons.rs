@@ -27,6 +27,7 @@ impl App {
                         target: None,
                         fallback_exe: None,
                         window: None,
+                        window_only: false,
                         size_px,
                         style,
                         theme,
@@ -44,7 +45,8 @@ impl App {
             let window = app.windows.first().copied();
             let window_key = AppId::from_app_user_model_id(&format!("{}|window", app.app_id));
             let window = window.filter(|_| self.icons_requested.insert(window_key));
-            if !self.icons_requested.insert(app.app_id.clone()) && window.is_none() {
+            let first = self.icons_requested.insert(app.app_id.clone());
+            if !first && window.is_none() {
                 continue;
             }
             let target = self
@@ -63,6 +65,7 @@ impl App {
                 target,
                 fallback_exe,
                 window,
+                window_only: !first,
                 size_px,
                 style,
                 theme,
@@ -93,8 +96,9 @@ pub(super) struct IconJob {
     /// without a Start menu entry).
     fallback_exe: Option<PathBuf>,
     /// A window of the item: its own relaunch icon (Chrome profile picture) wins when set.
-    /// Window jobs post nothing when the window has no such icon.
     window: Option<WindowId>,
+    /// The app's own icon was already requested: this job only adds the window's icon.
+    window_only: bool,
     size_px: u32,
     style: icons::IconStyle,
     theme: icons::TileTheme,
@@ -131,7 +135,9 @@ pub(super) fn spawn_icon_worker(cache_dir: Option<PathBuf>) -> Option<Sender<Ico
             for job in rx {
                 // The window's own icon, keyed by its source so two profiles never share it.
                 let resource = job.window.and_then(icons_win::window_icon_resource);
-                if job.window.is_some() && resource.is_none() {
+                // A window without its own icon changes nothing over the app's icon. A first
+                // request (unpinned app seen with its window) must still load the app's icon.
+                if job.window_only && resource.is_none() {
                     continue;
                 }
                 let source = match &resource {
@@ -152,32 +158,24 @@ pub(super) fn spawn_icon_worker(cache_dir: Option<PathBuf>) -> Option<Sender<Ico
                         let raw = recycle_bin::icon(full)?;
                         return Ok(icons::normalize(&raw, job.style, job.size_px, &params));
                     }
-                    // The window's own icon when it loads and shows something; else the exe's.
-                    if let Some(res) = &resource {
-                        match icons_win::icon_from_resource(res, job.size_px) {
-                            Ok(raw) if !view::fully_transparent(raw.pixels()) => {
-                                return Ok(icons::normalize(&raw, job.style, job.size_px, &params));
-                            }
-                            Ok(_) => debug!(app = %job.app_id, "window icon blank; exe icon used"),
-                            Err(e) => {
-                                debug!(error = %e, app = %job.app_id, "window icon failed; exe icon used")
-                            }
-                        }
-                    }
-                    let primary = match &job.target {
+                    // The window's own icon, then the app's, then its running exe's: the first
+                    // that loads and is not blank. Nothing is cached when all fail.
+                    let window = resource
+                        .iter()
+                        .map(|res| icons_win::icon_from_resource(res, job.size_px));
+                    let app = std::iter::once_with(|| match &job.target {
                         Some(t) => WindowsPlatform.icon_for_target(t, job.size_px),
                         None => WindowsPlatform.icon_for_app(&job.app_id, job.size_px),
-                    };
-                    let raw = match (primary, &job.fallback_exe) {
-                        (Err(_), Some(exe)) => {
-                            let target = LaunchTarget::Executable {
-                                path: exe.clone(),
-                                args: Vec::new(),
-                            };
-                            WindowsPlatform.icon_for_target(&target, job.size_px)
-                        }
-                        (r, _) => r,
-                    }?;
+                    });
+                    let exe = job.fallback_exe.iter().map(|exe| {
+                        let target = LaunchTarget::Executable {
+                            path: exe.clone(),
+                            args: Vec::new(),
+                        };
+                        WindowsPlatform.icon_for_target(&target, job.size_px)
+                    });
+                    let raw = view::visible_icon(window.chain(app).chain(exe))
+                        .ok_or(crate::platform::PlatformError::NotFound)?;
                     Ok::<_, crate::platform::PlatformError>(icons::normalize(
                         &raw,
                         job.style,

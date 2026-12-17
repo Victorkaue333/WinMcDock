@@ -78,6 +78,14 @@ impl Symbol {
     }
 }
 
+impl Symbol {
+    /// Older Segoe MDL2 Assets builds lack the leveled speakers (E992..E995): the plain
+    /// speaker (E767) is the next best before the own vector shape.
+    pub(super) fn legacy_codepoint(self) -> Option<char> {
+        matches!(self, Self::Volume(_)).then_some('\u{E767}')
+    }
+}
+
 /// Draws `sym` centered at (`cx`, `cy`) inside a `size` box, in `col`.
 pub(super) fn draw_symbol(pix: &mut Pixmap, sym: Symbol, cx: f32, cy: f32, size: f32, col: Rgba) {
     let paint = solid(col);

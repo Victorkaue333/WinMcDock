@@ -80,6 +80,10 @@ fn state(apps: usize, caps: &Capabilities) -> DockState {
 /// Scene with a magnifier pointer at `pointer_dip` (relative to the rest layout), or at rest.
 fn scene(theme: Theme, scale: f32, apps: usize, pointer_dip: Option<f32>) -> DockScene {
     let tokens = DockTokens::for_theme(theme, Preset::ModernGlass, &Appearance::default());
+    scene_with(tokens, scale, apps, pointer_dip)
+}
+
+fn scene_with(tokens: DockTokens, scale: f32, apps: usize, pointer_dip: Option<f32>) -> DockScene {
     let mut items = state(apps, &all_supported()).items();
     for (i, it) in items.iter_mut().enumerate() {
         if let DockItem::App(a) = it {
@@ -299,7 +303,7 @@ fn render_pngs_and_measure() {
     let Some(mut light) = painter(false) else {
         return;
     };
-    // Pointer over the 5th item at 1.5x: magnified icons, tooltip, pressed/hover states.
+    // Pointer over item 6 at 1.5x: magnified icons, tooltip, pressed/hover states.
     for (name, theme, p) in [
         ("dark", Theme::Dark, &mut dark),
         ("light", Theme::Light, &mut light),
@@ -307,10 +311,10 @@ fn render_pngs_and_measure() {
         let mut s = scene(theme, 1.5, 14, Some(330.0));
         let mut lay = FrameLayout::default();
         lay.compute(&s);
-        s.hover = Some(5);
+        s.hover = Some(6);
         s.tooltip = Some(Tooltip {
             text: "App 3".into(),
-            anchor: 5,
+            anchor: 6,
         });
         s.keyboard_focus = Some(s.items.len() - 1);
         let f = p.paint(&s);
@@ -500,6 +504,61 @@ fn backings_reach_contrast_in_the_painted_frame() {
             assert!(contrast(pal.text_secondary, chip) >= 4.5, "date {tag}");
             let tile = at(search.x + 2.0, search.y_top + search.size / 2.0);
             assert!(contrast(pal.glyph, tile) >= 3.0, "search {tag}");
+        }
+    }
+}
+
+#[test]
+#[ignore = "visual check of the size range; run with -- --ignored --nocapture"]
+fn render_icon_sizes() {
+    let Some(mut p) = painter(true) else { return };
+    for (icon, height) in [(24.0, 28.0), (24.0, 40.0), (44.0, 68.0), (64.0, 96.0)] {
+        let layout = crate::config::Layout {
+            icon_size: icon,
+            dock_height: height,
+            icon_spacing: (icon / 5.5_f32).round(),
+            ..crate::config::Layout::default()
+        };
+        let t = DockTokens::for_theme(Theme::Dark, Preset::ModernGlass, &Appearance::default())
+            .with_layout(&layout);
+        let s = scene_with(t, 1.0, 6, None);
+        let f = p.paint(&s);
+        let rgba = over_wallpaper(&f, true);
+        save_png(
+            &format!("{}/size-{icon}-{height}.png", scratch()),
+            f.width(),
+            f.height(),
+            &rgba,
+        );
+    }
+}
+
+#[test]
+#[ignore = "visual check of the volume HUD; run with -- --ignored --nocapture"]
+fn render_volume_hud() {
+    for (theme, dark) in [(Theme::Dark, true), (Theme::Light, false)] {
+        let Some(mut p) = painter(dark) else { return };
+        for (tag, level, muted) in [("0", 0.0, false), ("50", 0.5, false), ("muted", 0.5, true)] {
+            let mut s = scene(theme, 1.5, 4, None);
+            let anchor = s
+                .items
+                .iter()
+                .position(|i| *i == DockItem::SystemControl(SystemControlKind::Volume))
+                .unwrap();
+            s.hud = Some(VolumeHud {
+                anchor,
+                level,
+                muted,
+                opacity: 1.0,
+            });
+            let f = p.paint(&s);
+            let rgba = over_wallpaper(&f, dark);
+            save_png(
+                &format!("{}/hud-{theme:?}-{tag}.png", scratch()),
+                f.width(),
+                f.height(),
+                &rgba,
+            );
         }
     }
 }

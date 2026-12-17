@@ -47,6 +47,37 @@ pub struct Metrics {
 }
 
 impl Metrics {
+    /// The 44 DIP icon / 68 DIP bar design every other size derives from.
+    const DEFAULT: Self = Self {
+        dock_height: 68.0,
+        icon_size: 44.0,
+        icon_spacing: 8.0,
+        padding: 12.0,
+        border_width: 1.0,
+        indicator_size: 4.0,
+        indicator_active_width: 12.0,
+        indicator_bottom_inset: 7.0,
+        system_icon_size: 16.0,
+        system_slot: 28.0,
+        clock_width: 72.0,
+        show_desktop_width: 12.0,
+        divider_width: 1.0,
+        divider_inset: 16.0,
+        icon_lift: 2.0,
+        shadow_extent: 5.0,
+        shadow_offset_y: 1.0,
+        tooltip_font_size: 12.0,
+        tooltip_pad_x: 10.0,
+        tooltip_pad_y: 6.0,
+        tooltip_gap: 8.0,
+        clock_font_size: 12.0,
+        focus_ring_width: 2.0,
+        focus_ring_gap: 2.0,
+        hud_bar_width: 72.0,
+        hud_bar_height: 4.0,
+        hud_icon_size: 16.0,
+    };
+
     fn scaled(&self, s: f32) -> Self {
         Self {
             dock_height: self.dock_height * s,
@@ -154,35 +185,7 @@ impl DockTokens {
     /// (Dark Glass is the priority theme).
     pub fn for_theme(theme: Theme, preset: Preset, appearance: &Appearance) -> Self {
         let dark = !matches!(theme, Theme::Light);
-        let metrics = Metrics {
-            dock_height: 68.0,
-            icon_size: 44.0,
-            icon_spacing: 8.0,
-            padding: 12.0,
-            border_width: 1.0,
-            indicator_size: 4.0,
-            indicator_active_width: 12.0,
-            indicator_bottom_inset: 7.0,
-            system_icon_size: 18.0,
-            system_slot: 32.0,
-            clock_width: 72.0,
-            show_desktop_width: 12.0,
-            divider_width: 1.0,
-            divider_inset: 16.0,
-            icon_lift: 2.0,
-            shadow_extent: 5.0,
-            shadow_offset_y: 1.0,
-            tooltip_font_size: 12.0,
-            tooltip_pad_x: 10.0,
-            tooltip_pad_y: 6.0,
-            tooltip_gap: 8.0,
-            clock_font_size: 12.0,
-            focus_ring_width: 2.0,
-            focus_ring_gap: 2.0,
-            hud_bar_width: 72.0,
-            hud_bar_height: 4.0,
-            hud_icon_size: 16.0,
-        };
+        let metrics = Metrics::DEFAULT;
 
         let mut p = palette(dark, preset);
         if let Some(bg) = appearance.background {
@@ -222,12 +225,33 @@ impl DockTokens {
         }
     }
 
-    /// Takes sizes from the user's layout config (DIP).
+    /// Takes sizes from the user's layout config (DIP). Everything drawn around the icons
+    /// (system controls and their chip, clock, indicators, dividers) follows the icon size and
+    /// bar height from the 44/68 DIP design, so a 24 DIP bar does not clip and a 64 DIP one
+    /// does not look sparse.
     pub fn with_layout(mut self, l: &Layout) -> Self {
-        self.metrics.dock_height = l.dock_height;
-        self.metrics.icon_size = l.icon_size;
-        self.metrics.icon_spacing = l.icon_spacing;
-        self.metrics.padding = l.padding;
+        let base = Metrics::DEFAULT;
+        let k = l.icon_size / base.icon_size;
+        let kh = l.dock_height / base.dock_height;
+        let m = &mut self.metrics;
+        m.dock_height = l.dock_height;
+        m.icon_size = l.icon_size;
+        m.icon_spacing = l.icon_spacing;
+        m.padding = l.padding;
+        // The control chip must fit inside the bar with a little room above and below.
+        m.system_slot = (base.system_slot * k).min(l.dock_height - 4.0).max(18.0);
+        m.system_icon_size = (base.system_icon_size * k)
+            .min(m.system_slot * 0.7)
+            .max(12.0);
+        // Readable floor; the painter drops the date line when two lines do not fit.
+        m.clock_font_size = (base.clock_font_size * k).max(9.0);
+        m.clock_width = base.clock_width * m.clock_font_size / base.clock_font_size;
+        m.show_desktop_width = base.show_desktop_width * k;
+        m.indicator_size = (base.indicator_size * k).max(3.0);
+        m.indicator_active_width = (base.indicator_active_width * k).max(8.0);
+        m.indicator_bottom_inset = base.indicator_bottom_inset * kh;
+        m.divider_inset = base.divider_inset * kh;
+        m.icon_lift = base.icon_lift * kh;
         self
     }
 
@@ -323,7 +347,8 @@ fn palette(dark: bool, preset: Preset) -> Palette {
         capsule_bottom: c(0, 0, 0, 0),
         border_top: c(0, 0, 0, 0),
         border_bottom: c(0, 0, 0, 0),
-        shadow: if dark { c(0, 0, 0, 22) } else { c(0, 0, 0, 16) },
+        // Four stacked layers: light stays faint so it never reads as a dirty edge.
+        shadow: if dark { c(0, 0, 0, 22) } else { c(0, 0, 0, 7) },
         tile_fill: if dark {
             c(255, 255, 255, 22)
         } else {

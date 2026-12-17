@@ -134,6 +134,7 @@ impl DockPainter {
             cx.shadow(&mut self.mask, &mut self.mask_key);
             cx.capsule();
             cx.tray_scrim();
+            cx.control_pill();
             // The hovered item last: a grown icon ("Crescer") stays over its neighbours.
             let top = scene
                 .hover
@@ -349,15 +350,52 @@ impl Ctx<'_> {
         }
     }
 
+    /// The system controls (^, network, volume, language...) share one compact rounded chip,
+    /// slightly lighter than the capsule; the clock stays outside it.
+    fn control_pill(&mut self) {
+        let Some([x, y, w, h]) = self.pill_rect() else {
+            return;
+        };
+        let p = self.t.palette;
+        let fill = if p.tile_fill.a > 0 {
+            p.tile_fill
+        } else {
+            p.hover_fill
+        };
+        self.fill_rrect(x, y, w, h, h / 2.0, fill);
+        if p.tile_border.a > 0 {
+            self.stroke_rrect(
+                [x + 0.5, y + 0.5, w - 1.0, h - 1.0],
+                h / 2.0,
+                1.0,
+                p.tile_border,
+            );
+        }
+    }
+
+    /// Chip around the first..last system control, `None` without controls.
+    fn pill_rect(&self) -> Option<[f32; 4]> {
+        let slots = self.lay.slots.iter().zip(&self.scene.items);
+        let mut controls = slots.filter(|(_, it)| matches!(it, DockItem::SystemControl(_)));
+        let (first, _) = controls.next()?;
+        let last = controls.next_back().map_or(first, |(sl, _)| sl);
+        let pad = self.lay.gap / 2.0;
+        let h = first.size + pad;
+        let (l, r) = (first.x - pad, last.x + last.size + pad);
+        Some([l, self.lay.row_center_y - h / 2.0, r - l, h])
+    }
+
     fn divider(&mut self, sl: &Slot) {
         let (m, c) = (&self.t.metrics, self.lay.capsule);
         let w = m.divider_width.max(1.0).round();
         let x = (sl.x + sl.size / 2.0 - w / 2.0).round();
-        let (top, h) = (c.t + m.divider_inset, c.h() - 2.0 * m.divider_inset);
+        // Inside the control chip the divider is a short tick of the chip's height.
+        let (top, h) = match self.pill_rect() {
+            Some([px, py, pw, ph]) if x > px && x < px + pw => (py + ph * 0.25, ph * 0.5),
+            _ => (c.t + m.divider_inset, c.h() - 2.0 * m.divider_inset),
+        };
         self.glyph_scrim([x, top, w, h], w / 2.0, w);
-        if let Some(r) =
-            SkRect::from_xywh(x, c.t + m.divider_inset, w, c.h() - 2.0 * m.divider_inset)
-        {
+        if let Some(r) = SkRect::from_xywh(x, top, w, h) {
             let mut p = Paint::default();
             p.set_color(shapes::color(self.t.palette.divider));
             self.pix.fill_rect(r, &p, Transform::identity(), None);
@@ -391,11 +429,15 @@ impl Ctx<'_> {
         self.symbol(sym, x + s / 2.0, y + s / 2.0, s * 0.46);
     }
 
-    /// Start, Search and Task View: the taskbar's look, a bare glyph over a subtle highlight.
+    /// Start, Search, Task View and Settings: a glyph on the same subtle tile as the other
+    /// tiles in every theme (the icon style decides, never the theme), highlight on top.
     fn shell_button(&mut self, sl: &Slot, sym: Symbol, hovered: bool, pressed: bool, grown: bool) {
         let (x, y, s) = self.pressed_box(sl, pressed);
         let (r, p) = (self.t.tile_radius(s), self.t.palette);
         self.glyph_scrim([x, y, s, s], r, 0.0);
+        if self.t.tiles {
+            self.fill_rrect(x, y, s, s, r, p.tile_fill);
+        }
         if pressed {
             self.fill_rrect(x, y, s, s, r, p.pressed_fill);
         } else if hovered && !grown {
@@ -477,7 +519,11 @@ impl Ctx<'_> {
     }
 
     fn symbol_in(&mut self, sym: Symbol, cx: f32, cy: f32, size: f32, col: crate::config::Rgba) {
-        if let Some(ch) = sym.codepoint().filter(|c| self.fonts.symbol_available(*c)) {
+        let ch = [sym.codepoint(), sym.legacy_codepoint()]
+            .into_iter()
+            .flatten()
+            .find(|c| self.fonts.symbol_available(*c));
+        if let Some(ch) = ch {
             let s = ch.to_string();
             let w = self.fonts.measure(FontKind::Symbols, &s, size);
             let (asc, desc) = self.fonts.vmetrics(FontKind::Symbols, size);
@@ -594,15 +640,23 @@ impl Ctx<'_> {
         }
         let lh = px * 1.2;
         let cx = sl.x + sl.size / 2.0;
-        for (txt, size, base, col) in [
-            (&clock.time, px, mid - lh / 2.0 + 0.35 * px, p.text_primary),
-            (
-                &clock.date,
-                px * 0.92,
-                mid + lh / 2.0 + 0.35 * px * 0.92,
-                p.text_secondary,
-            ),
-        ] {
+        // A short bar shows the time only, as the taskbar does when the date does not fit.
+        let two_lines = 2.0 * lh <= c.h() * 0.8;
+        let time_base = if two_lines {
+            mid - lh / 2.0 + 0.35 * px
+        } else {
+            mid + 0.35 * px
+        };
+        let date = (
+            &clock.date,
+            px * 0.92,
+            mid + lh / 2.0 + 0.35 * px * 0.92,
+            p.text_secondary,
+        );
+        for (txt, size, base, col) in [(&clock.time, px, time_base, p.text_primary)]
+            .into_iter()
+            .chain(two_lines.then_some(date))
+        {
             let w = self.fonts.measure(FontKind::Text, txt, size);
             self.fonts.draw(
                 self.pix,
@@ -632,13 +686,13 @@ impl Ctx<'_> {
                 col,
             );
         }
-        // Narrow sliver, like the native button: no icon.
+        // At rest the divider before it is the only mark (one line, not two); the narrow
+        // sliver, like the native button, shows on hover/press. No icon.
+        if !(hovered || pressed) {
+            return;
+        }
         let w = (sl.size * 0.3).max(2.0);
-        let col = if hovered || pressed {
-            p.text_secondary
-        } else {
-            p.divider
-        };
+        let col = p.text_secondary;
         let sliver = [sl.x + (sl.size - w) / 2.0, c.t + m.divider_inset];
         self.glyph_scrim(
             [sliver[0], sliver[1], w, c.h() - 2.0 * m.divider_inset],
@@ -781,7 +835,8 @@ impl Ctx<'_> {
             p.tooltip_border,
         );
         let mid = y + h / 2.0;
-        let sym = if hud.muted || level <= 0.0 {
+        // Muted comes from the mute state only; level 0 is the speaker without waves.
+        let sym = if hud.muted {
             Symbol::Muted
         } else {
             Symbol::Volume(volume_bars(level))
@@ -865,24 +920,38 @@ fn scaled_icon<'a>(
                 d[2] = ((s[2] as u32 * a + 127) / 255) as u8;
                 d[3] = s[3];
             }
-            let bmp = if img.width() == px && img.height() == px {
+            // Halve first while the source is over twice the target: one bilinear/bicubic pass
+            // samples too few source pixels on big downscales and leaves stair-stepped edges.
+            while src.width() > px * 2 && src.height() > px * 2 {
+                src = resample(
+                    &src,
+                    src.width() / 2,
+                    src.height() / 2,
+                    FilterQuality::Bilinear,
+                )?;
+            }
+            let bmp = if src.width() == px && src.height() == px {
                 src
             } else {
-                let mut dst = Pixmap::new(px, px)?;
-                let pp = PixmapPaint {
-                    quality: FilterQuality::Bilinear,
-                    ..PixmapPaint::default()
-                };
-                let tf = Transform::from_scale(
-                    px as f32 / img.width() as f32,
-                    px as f32 / img.height() as f32,
-                );
-                dst.draw_pixmap(0, 0, src.as_ref(), &pp, tf, None);
-                dst
+                resample(&src, px, px, FilterQuality::Bicubic)?
             };
             Some(v.insert(bmp))
         }
     }
+}
+
+fn resample(src: &Pixmap, w: u32, h: u32, quality: FilterQuality) -> Option<Pixmap> {
+    let mut dst = Pixmap::new(w, h)?;
+    let pp = PixmapPaint {
+        quality,
+        ..PixmapPaint::default()
+    };
+    let tf = Transform::from_scale(
+        w as f32 / src.width() as f32,
+        h as f32 / src.height() as f32,
+    );
+    dst.draw_pixmap(0, 0, src.as_ref(), &pp, tf, None);
+    Some(dst)
 }
 
 #[cfg(test)]

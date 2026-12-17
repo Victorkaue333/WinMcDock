@@ -406,7 +406,69 @@ mod tests {
                     a.app_id,
                     target
                 );
+                // Same order as the Dock's icon worker: window, app/target, running exe.
+                use crate::platform::IconSource;
+                let wp = super::super::WindowsPlatform;
+                let look = |r: crate::platform::PlatformResult<crate::core::RgbaImage>| match r {
+                    Ok(i) if i.pixels().as_chunks::<4>().0.iter().all(|p| p[3] == 0) => {
+                        "BLANK".to_owned()
+                    }
+                    Ok(i) => format!("ok {}x{}", i.width(), i.height()),
+                    Err(e) => format!("err {e}"),
+                };
+                let win = state.windows_of(&a.app_id).next();
+                let res = win.and_then(|w| super::super::icons::window_icon_resource(w.id));
+                let window = res
+                    .as_deref()
+                    .map(|r| look(super::super::icons::icon_from_resource(r, 96)));
+                let app = look(match target {
+                    Some(t) => wp.icon_for_target(t, 96),
+                    None => wp.icon_for_app(&a.app_id, 96),
+                });
+                let exe = win.and_then(|w| w.exe.clone()).map(|e| {
+                    look(wp.icon_for_target(
+                        &LaunchTarget::Executable {
+                            path: e.as_str().into(),
+                            args: Vec::new(),
+                        },
+                        96,
+                    ))
+                });
+                println!("  ICON window={window:?} app={app} exe={exe:?}");
             }
+        }
+        let ts = PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap())
+            .join(r"Programs\Touch Speaker\Touch Speaker.exe");
+        let lnk = PathBuf::from(std::env::var_os("APPDATA").unwrap())
+            .join(r"Microsoft\Windows\Start Menu\Programs\Touch Speaker.lnk");
+        println!("TOUCH lnk {:?}", read_link(&lnk));
+        for t in [
+            LaunchTarget::Executable {
+                path: ts,
+                args: Vec::new(),
+            },
+            LaunchTarget::Shortcut { path: lnk },
+            LaunchTarget::AppUserModelId {
+                id: "com.victoralves.touchspeaker".into(),
+            },
+        ] {
+            let r = crate::platform::IconSource::icon_for_target(
+                &super::super::WindowsPlatform,
+                &t,
+                96,
+            );
+            println!(
+                "TOUCH {t:?} -> {:?}",
+                r.map(|i| (
+                    i.width(),
+                    i.pixels()
+                        .as_chunks::<4>()
+                        .0
+                        .iter()
+                        .filter(|p| p[3] > 0)
+                        .count()
+                ))
+            );
         }
     }
 }

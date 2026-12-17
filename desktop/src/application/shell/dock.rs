@@ -109,7 +109,13 @@ impl App {
             DockItem::Settings => self.command(Command::OpenControlCenter { control: None }),
             DockItem::RecycleBin { .. } => self.command(Command::OpenRecycleBin),
             DockItem::App(app) => self.click_app(&app),
-            DockItem::SystemControl(SystemControlKind::Volume) => self.command(Command::ToggleMute),
+            // Own panels (tray-panels agent) route these; the Windows flyouts anchor to the
+            // native taskbar's spot and look broken under the Dock.
+            DockItem::SystemControl(
+                kind @ (SystemControlKind::Volume
+                | SystemControlKind::Network
+                | SystemControlKind::Language),
+            ) => self.toggle_tray_panel(kind, i),
             DockItem::SystemControl(SystemControlKind::TrayOverflow) => {
                 self.command(Command::OpenTrayOverflow)
             }

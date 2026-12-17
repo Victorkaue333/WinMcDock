@@ -3,6 +3,35 @@
 use super::app::{AppId, PinnedApp, RunningApp, WindowId, WindowInfo};
 use super::dock::SystemControlKind;
 
+/// Windows' own system UI the control chip opens: quick-settings flyouts by their documented
+/// shortcuts, or Settings pages.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SystemSurface {
+    /// Quick settings at the sound output picker (devices, Bluetooth headsets, mixer link).
+    SoundOutput,
+    /// Quick settings (Wi-Fi, Bluetooth, airplane mode...).
+    QuickSettings,
+    /// Next keyboard / input language, with the Windows switcher.
+    InputSwitcher,
+    VolumeMixer,
+    Bluetooth,
+    SoundSettings,
+    NetworkSettings,
+}
+
+impl SystemSurface {
+    /// Settings page for the surface; the fallback when a flyout cannot open.
+    pub fn settings_uri(self) -> &'static str {
+        match self {
+            Self::SoundOutput | Self::SoundSettings => "ms-settings:sound",
+            Self::QuickSettings | Self::NetworkSettings => "ms-settings:network",
+            Self::InputSwitcher => "ms-settings:keyboard",
+            Self::VolumeMixer => "ms-settings:apps-volume",
+            Self::Bluetooth => "ms-settings:bluetooth",
+        }
+    }
+}
+
 /// A user intent. The core validates it and decides the platform effect.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Command {
@@ -12,6 +41,8 @@ pub enum Command {
     OpenTaskView,
     /// The Windows "Mostrar ícones ocultos" flyout (third-party tray icons).
     OpenTrayOverflow,
+    /// Windows' own UI behind the system control chip (no undocumented API).
+    OpenSystemSurface(SystemSurface),
     OpenRecycleBin,
     /// Asks Windows to empty the Recycle Bin, with its own confirmation dialog.
     EmptyRecycleBin,
