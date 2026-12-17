@@ -24,8 +24,8 @@ use crate::platform::windows::thumbnail::PreviewWindow;
 use crate::platform::{PhysicalRect, PointerButton, SurfaceInput, WindowManager};
 use crate::presentation::preview_painter::{
     FADE, FADE_OUT, Hover, HoverAction, MAX_CARDS, MediaButton, PM, PreviewCard, PreviewHit,
-    PreviewLayout, PreviewPainter, PreviewScene, fade_alpha, hit_test, is_media_source, place,
-    same_cards,
+    PreviewLayout, PreviewPainter, PreviewScene, fade_alpha, hides_tooltip, hit_test,
+    is_media_source, place, same_cards,
 };
 
 const FADE_FRAME: Duration = Duration::from_micros(16_667);
@@ -54,9 +54,10 @@ pub(super) struct Target {
 }
 
 /// Dock hover hook: the hovered app (`None` = not on an app with windows). Returns true
-/// while the popup is open, so the Dock hides its name tooltip.
+/// while the popup shows the hovered app, so the Dock hides its name tooltip.
 pub(super) fn hover(target: Option<Target>) -> bool {
     let target = target.filter(|t| !t.windows.is_empty());
+    let hovered = target.as_ref().map(|t| t.app_id.clone());
     with_preview_now(|p| {
         let changed = match (&target, &p.target) {
             (Some(t), Some(old)) => t.app_id != old.app_id,
@@ -70,7 +71,11 @@ pub(super) fn hover(target: Option<Target>) -> bool {
         let dwell = p.target.as_ref().map_or(Duration::ZERO, |t| t.dwell);
         let action = p.hover.icon(on, changed, dwell);
         p.apply(action);
-        p.hover.is_open()
+        hides_tooltip(
+            p.hover.is_open(),
+            p.shown.as_ref().map(|s| &s.app_id),
+            hovered.as_ref(),
+        )
     })
     .unwrap_or(false)
 }
@@ -81,6 +86,11 @@ pub(super) fn dismiss() {
         let a = p.hover.close();
         p.apply(a);
     });
+}
+
+/// The popup is open (auto-hide keeps the Dock shown meanwhile).
+pub(super) fn is_open() -> bool {
+    with_preview_now(|p| p.hover.is_open()).unwrap_or(false)
 }
 
 /// The window list changed (any cause). `windows_of` gives the current windows of an app;

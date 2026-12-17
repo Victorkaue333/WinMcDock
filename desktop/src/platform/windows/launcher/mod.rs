@@ -1,11 +1,14 @@
 //! `AppLauncher`: start executables, shortcuts and packaged apps (AppUserModelID).
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use windows::Win32::System::Com::{CLSCTX_LOCAL_SERVER, CoCreateInstance};
+use windows::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows::Win32::UI::Shell::{
-    AO_NONE, ApplicationActivationManager, IApplicationActivationManager, SEE_MASK_FLAG_NO_UI,
-    SEE_MASK_NOASYNC, SHELLEXECUTEINFOW, ShellExecuteExW,
+    AO_NONE, ApplicationActivationManager, IApplicationActivationManager, ILCreateFromPathW,
+    ILFree, IShellItemArray, SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC,
+    SHCreateShellItemArrayFromIDLists, SHELLEXECUTEINFOW, SHOpenFolderAndSelectItems,
+    ShellExecuteExW,
 };
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 use windows::core::{HSTRING, PCWSTR, w};
@@ -114,6 +117,70 @@ fn activate_aumid(id: &str) -> PlatformResult<u32> {
         .map_err(|e| launch_error("ActivateApplication", &e))
 }
 
+/// Opens `paths` with the app of `target` (files dropped on its Dock icon): an exe gets them
+/// as arguments, a packaged app through `ActivateForFile` (its declared file types only).
+pub fn open_with(target: &LaunchTarget, paths: &[PathBuf]) -> PlatformResult<()> {
+    let files: Vec<String> = paths.iter().map(|p| p.display().to_string()).collect();
+    match target {
+        LaunchTarget::Executable { path, args } => {
+            shell_execute(path, &[args.as_slice(), files.as_slice()].concat())
+        }
+        LaunchTarget::Shortcut { path } => shell_execute(path, &files),
+        LaunchTarget::AppUserModelId { id } => {
+            let _com = ComApartment::enter();
+            let items = item_array(paths)?;
+            // SAFETY: standard COM activation of a system class on a COM-initialized thread.
+            let manager: IApplicationActivationManager = unsafe {
+                CoCreateInstance(&ApplicationActivationManager, None, CLSCTX_LOCAL_SERVER)
+            }
+            .map_err(|e| launch_error("CoCreateInstance(ApplicationActivationManager)", &e))?;
+            // SAFETY: the id and the array are alive for the call.
+            unsafe { manager.ActivateForFile(&HSTRING::from(id.as_str()), &items, w!("open")) }
+                .map(|_| ())
+                .map_err(|e| launch_error("ActivateForFile", &e))
+        }
+    }
+}
+
+/// Item ID list of a file system path; freed by `Pidl`'s drop.
+struct Pidl(*mut ITEMIDLIST);
+
+impl Pidl {
+    fn new(path: &Path) -> Option<Self> {
+        // SAFETY: the path string outlives the call; a null result means "not found".
+        let p = unsafe { ILCreateFromPathW(&HSTRING::from(path.as_os_str())) };
+        (!p.is_null()).then_some(Self(p))
+    }
+}
+
+impl Drop for Pidl {
+    fn drop(&mut self) {
+        // SAFETY: frees a list allocated by ILCreateFromPathW, once.
+        unsafe { ILFree(Some(self.0)) };
+    }
+}
+
+fn item_array(paths: &[PathBuf]) -> PlatformResult<IShellItemArray> {
+    let pidls: Vec<Pidl> = paths.iter().filter_map(|p| Pidl::new(p)).collect();
+    if pidls.is_empty() {
+        return Err(PlatformError::NotFound);
+    }
+    let raw: Vec<*const ITEMIDLIST> = pidls.iter().map(|p| p.0.cast_const()).collect();
+    // SAFETY: every pointer is a live ID list until `pidls` drops after the call; the array
+    // keeps its own copies.
+    unsafe { SHCreateShellItemArrayFromIDLists(&raw) }
+        .map_err(|e| launch_error("SHCreateShellItemArrayFromIDLists", &e))
+}
+
+/// Opens an Explorer window on the folder of `path` with it selected ("Mostrar no Explorer").
+pub fn reveal_in_explorer(path: &Path) -> PlatformResult<()> {
+    let _com = ComApartment::enter();
+    let pidl = Pidl::new(path).ok_or(PlatformError::NotFound)?;
+    // SAFETY: a live absolute ID list; no child list, so the item itself is selected.
+    unsafe { SHOpenFolderAndSelectItems(pidl.0, None, 0) }
+        .map_err(|e| launch_error("SHOpenFolderAndSelectItems", &e))
+}
+
 impl AppLauncher for WindowsPlatform {
     fn launch(&self, target: &LaunchTarget) -> PlatformResult<()> {
         match target {
@@ -157,6 +224,38 @@ mod tests {
         assert!(
             matches!(launch_error("x", &err(0x8000_4005)), PlatformError::Os { code, .. } if code as u32 == 0x8000_4005)
         );
+    }
+
+    /// Files reach the app as quoted arguments: a windowless wscript writes a marker at the
+    /// "dropped" path (with spaces).
+    #[test]
+    #[ignore = "starts a real process"]
+    fn integration_open_with_passes_paths() {
+        let dir = std::env::temp_dir();
+        let pid = std::process::id();
+        let script = dir.join(format!("winmcdock-open-{pid}.js"));
+        let marker = dir.join(format!("winmcdock open {pid}.txt"));
+        let _ = std::fs::remove_file(&marker);
+        std::fs::write(
+            &script,
+            "new ActiveXObject('Scripting.FileSystemObject').CreateTextFile(WScript.Arguments(0)).Close();",
+        )
+        .unwrap();
+        let target = LaunchTarget::Executable {
+            path: "C:\\Windows\\System32\\wscript.exe".into(),
+            args: vec!["//B".into(), script.display().to_string()],
+        };
+        open_with(&target, std::slice::from_ref(&marker)).unwrap();
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while !marker.exists() && std::time::Instant::now() < end {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        let _ = std::fs::remove_file(&script);
+        assert!(marker.exists(), "dropped path did not reach the app");
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while std::fs::remove_file(&marker).is_err() && std::time::Instant::now() < end {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
     }
 
     /// Manual: run once with the other ignored tests. Only error paths and a windowless

@@ -64,8 +64,8 @@ pub enum TrayAction {
     ContextMenuPick(Option<usize>),
 }
 
-/// One line of a Dock context menu: label and enabled state; `None` is a separator.
-pub type MenuEntry = Option<(String, bool)>;
+/// One line of a Dock context menu: label, enabled and checked state; `None` is a separator.
+pub type MenuEntry = Option<(String, bool, bool)>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Item {
@@ -316,12 +316,14 @@ pub(super) fn show_context_menu(
         for (i, entry) in entries.iter().enumerate() {
             let result = match entry {
                 None => AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null()),
-                Some((label, enabled)) => {
-                    let flags = if *enabled {
-                        MF_STRING
-                    } else {
-                        MF_STRING | MF_GRAYED
-                    };
+                Some((label, enabled, checked)) => {
+                    let mut flags = MF_STRING;
+                    if !*enabled {
+                        flags |= MF_GRAYED;
+                    }
+                    if *checked {
+                        flags |= MF_CHECKED;
+                    }
                     AppendMenuW(menu, flags, i + 1, &HSTRING::from(label.as_str()))
                 }
             };

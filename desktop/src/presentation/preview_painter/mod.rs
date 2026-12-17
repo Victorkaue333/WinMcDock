@@ -23,13 +23,13 @@ use tiny_skia::{
 };
 
 use crate::config::Rgba;
-use crate::core::{RgbaImage, WindowInfo};
+use crate::core::{AppId, RgbaImage, WindowInfo};
 use shapes::{rrect, solid};
 use text::{FontKind, Fonts};
 
 pub use super::dock_painter::PainterError;
 use super::island_painter::P;
-use super::tokens::DockTokens;
+use super::tokens::{DockTokens, TOOLTIP_GAP};
 
 /// Pointer away from both the icon and the popup before it closes.
 pub const GRACE: Duration = Duration::from_millis(300);
@@ -85,7 +85,8 @@ pub struct PreviewMetrics {
     pub media_button: f32,
     pub media_gap: f32,
     pub media_pad_bottom: f32,
-    /// Space between the popup and the capsule (or the magnified icon), see [`anchor_in_frame`].
+    /// Space between the popup and the capsule (or the magnified icon), see [`anchor_in_frame`];
+    /// the Dock's tooltip gap, so the name and the popup sit at the same distance.
     pub gap_above_dock: f32,
 }
 
@@ -114,7 +115,7 @@ pub const PM: PreviewMetrics = PreviewMetrics {
     media_button: 30.0,
     media_gap: 16.0,
     media_pad_bottom: 10.0,
-    gap_above_dock: 10.0,
+    gap_above_dock: TOOLTIP_GAP,
 };
 
 /// Rectangle in physical px of the popup frame.
@@ -412,6 +413,12 @@ pub fn same_cards(a: &[WindowInfo], b: &[WindowInfo]) -> bool {
 }
 
 // ---- hover timing ----
+
+/// The Dock hides an item's name tooltip only while the popup shows that same app: during the
+/// dwell, and over another item while the popup still lingers (grace), the name stays.
+pub fn hides_tooltip(open: bool, shown: Option<&AppId>, hovered: Option<&AppId>) -> bool {
+    open && hovered.is_some() && shown == hovered
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Phase {
@@ -907,6 +914,26 @@ mod tests {
     const DWELL: Duration = Duration::from_millis(400);
 
     const HD: Option<(u32, u32)> = Some((1920, 1080));
+
+    #[test]
+    fn tooltip_stays_until_the_popup_shows_the_hovered_app() {
+        let a = AppId::from_executable_path("c:\\a\\a.exe");
+        let b = AppId::from_executable_path("c:\\a\\b.exe");
+        assert!(
+            !hides_tooltip(false, None, Some(&a)),
+            "dwell: the name shows"
+        );
+        assert!(
+            hides_tooltip(true, Some(&a), Some(&a)),
+            "popup over its app"
+        );
+        assert!(
+            !hides_tooltip(true, Some(&a), Some(&b)),
+            "popup lingers over another item"
+        );
+        assert!(!hides_tooltip(true, Some(&a), None), "item without windows");
+        assert!(!hides_tooltip(false, Some(&a), Some(&a)), "closed");
+    }
 
     #[test]
     fn thumbnail_cards_sit_side_by_side_inside_the_panel() {

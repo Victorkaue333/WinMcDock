@@ -46,6 +46,10 @@ pub struct Metrics {
     pub hud_icon_size: f32,
 }
 
+/// Space above the hovered icon for its name tooltip and the window-preview popup (one
+/// token, so both sit at the same distance).
+pub const TOOLTIP_GAP: f32 = 10.0;
+
 impl Metrics {
     /// The 44 DIP icon / 68 DIP bar design every other size derives from.
     const DEFAULT: Self = Self {
@@ -69,7 +73,7 @@ impl Metrics {
         tooltip_font_size: 12.0,
         tooltip_pad_x: 10.0,
         tooltip_pad_y: 6.0,
-        tooltip_gap: 8.0,
+        tooltip_gap: TOOLTIP_GAP,
         clock_font_size: 12.0,
         focus_ring_width: 2.0,
         focus_ring_gap: 2.0,

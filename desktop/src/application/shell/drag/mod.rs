@@ -5,9 +5,9 @@ use crate::animation::clock::Animation;
 use crate::animation::magnify::Layout;
 use crate::application::view;
 use crate::core::drag;
-use crate::core::{AppId, Command, DockItem, PinnedApp};
-use crate::platform::windows::drop_target::DropInput;
-use crate::platform::windows::recycle_bin;
+use crate::core::{AppId, Command, DockItem, LaunchTarget, PinnedApp};
+use crate::platform::windows::drop_target::{DropInput, DropZones};
+use crate::platform::windows::{launcher, recycle_bin};
 use crate::presentation::dock_painter::DragVisual;
 use std::time::Instant;
 use tracing::{debug, info, warn};
@@ -47,22 +47,35 @@ impl App {
             .position(|it| matches!(it, DockItem::RecycleBin { .. }))
     }
 
-    /// Publishes the Lixeira column (client px) for the OLE drop target.
+    /// Publishes the Lixeira and app icon columns (client px) for the OLE drop target.
     pub(super) fn update_trash_zone(&self, layout: &Layout) {
         let s = self.scene.scale;
         let origin = self.frame_w as f32 / 2.0 - self.magnifier.rest_layout().total_width * s / 2.0;
         let half = self.scene.tokens.metrics.icon_spacing / 2.0;
-        let zone = self
-            .recycle_bin_slot()
-            .and_then(|i| Some((*layout.item_x.get(i)?, *layout.item_size.get(i)?)))
-            .map(|(x, w)| {
-                (
-                    (origin + (x - half) * s).floor() as i32,
-                    (origin + (x + w + half) * s).ceil() as i32,
-                )
-            });
-        if let Ok(mut z) = self.trash_zone.lock() {
-            *z = zone;
+        let column = |i: usize, pad: f32| {
+            let (x, w) = (*layout.item_x.get(i)?, *layout.item_size.get(i)?);
+            Some((
+                (origin + (x - pad) * s).floor() as i32,
+                (origin + (x + w + pad) * s).ceil() as i32,
+            ))
+        };
+        let zones = DropZones {
+            trash: self.recycle_bin_slot().and_then(|i| column(i, half)),
+            apps: self
+                .scene
+                .items
+                .iter()
+                .enumerate()
+                .filter_map(|(i, it)| match it {
+                    DockItem::App(a) => column(i, 0.0).map(|(l, r)| (l, r, a.app_id.clone())),
+                    _ => None,
+                })
+                .collect(),
+        };
+        if let Ok(mut z) = self.trash_zone.lock()
+            && *z != zones
+        {
+            *z = zones;
         }
     }
 
@@ -246,10 +259,15 @@ impl App {
                 x,
                 pinnable,
                 on_trash,
+                open_on,
                 ..
             } => {
                 let marker = (pinnable && !on_trash).then(|| self.drop_slot(x).1);
-                let hover = self.recycle_bin_slot().filter(|_| on_trash);
+                // The target lights up as on macOS: the Lixeira, or the app that would open.
+                let hover = match open_on {
+                    Some(id) => self.app_slot(&id),
+                    None => self.recycle_bin_slot().filter(|_| on_trash),
+                };
                 if self.scene.drop_marker != marker || self.scene.hover != hover {
                     self.scene.drop_marker = marker;
                     self.scene.hover = hover;
@@ -280,7 +298,31 @@ impl App {
                 });
                 self.kick();
             }
+            DropInput::Open { app_id, paths } => {
+                self.scene.drop_marker = None;
+                self.scene.hover = None;
+                info!(app = %app_id, items = paths.len(), "files dropped on an app");
+                let target = self.drop_open_target(&app_id);
+                background("open-with", move || {
+                    if let Err(e) = launcher::open_with(&target, &paths) {
+                        warn!(error = %e, "open with failed");
+                    }
+                });
+                self.kick();
+            }
         }
+    }
+
+    /// How an app opens dropped files: its pin's target, else the running app's.
+    fn drop_open_target(&self, app_id: &AppId) -> LaunchTarget {
+        let target = match self.state.pinned().iter().find(|p| &p.app_id == app_id) {
+            Some(p) => p.target.clone(),
+            None => {
+                let exe = self.state.windows_of(app_id).find_map(|w| w.exe.clone());
+                view::pin_for_running(app_id, "", exe.as_ref()).target
+            }
+        };
+        view::open_with_target(app_id, target)
     }
 
     /// Pinned insertion index for a pointer at frame x, and where its marker goes (DIP).

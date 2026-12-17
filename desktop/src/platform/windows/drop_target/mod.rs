@@ -1,6 +1,7 @@
 //! OLE drop target on the Dock window (RF-009): an `.exe`, an `.lnk` or a Start menu app dragged
 //! from Explorer is pinned where it is dropped; files and folders dropped on the Lixeira go to
-//! the Recycle Bin (never a permanent delete; see `recycle_bin::recycle`).
+//! the Recycle Bin (never a permanent delete; see `recycle_bin::recycle`); files dropped on an
+//! app icon are opened with that app.
 //!
 //! Registered on the UI thread (OLE needs an STA there). The callbacks run from that thread's
 //! message dispatch during the drag; they only report positions and the parsed app. The
@@ -15,8 +16,8 @@ use windows::Win32::System::Com::{
     CLSCTX_INPROC_SERVER, CoCreateInstance, IDataObject, IPersistFile, STGM_READ,
 };
 use windows::Win32::System::Ole::{
-    DROPEFFECT, DROPEFFECT_LINK, DROPEFFECT_MOVE, DROPEFFECT_NONE, IDropTarget, IDropTarget_Impl,
-    OleInitialize, OleUninitialize, RegisterDragDrop, RevokeDragDrop,
+    DROPEFFECT, DROPEFFECT_COPY, DROPEFFECT_LINK, DROPEFFECT_MOVE, DROPEFFECT_NONE, IDropTarget,
+    IDropTarget_Impl, OleInitialize, OleUninitialize, RegisterDragDrop, RevokeDragDrop,
 };
 use windows::Win32::System::SystemServices::{MODIFIERKEYS_FLAGS, SFGAO_FILESYSTEM};
 use windows::Win32::UI::Shell::{
@@ -33,13 +34,14 @@ use crate::platform::PlatformResult;
 /// Drag-and-drop input on the Dock, in client pixels of the Dock window.
 #[derive(Debug, Clone, PartialEq)]
 pub enum DropInput {
-    /// Something the Dock accepts is over it: an app to pin (`pinnable`) and/or files that
-    /// the Lixeira takes (`on_trash`: over the Lixeira with recyclable files).
+    /// Something the Dock accepts is over it: an app to pin (`pinnable`), files that the
+    /// Lixeira takes (`on_trash`) or files over an app icon that would open them (`open_on`).
     Over {
         x: i32,
         y: i32,
         pinnable: bool,
         on_trash: bool,
+        open_on: Option<AppId>,
     },
     /// The drag left the Dock or was cancelled.
     Leave,
@@ -52,11 +54,49 @@ pub enum DropInput {
     Recycle {
         paths: Vec<PathBuf>,
     },
+    /// Files and folders dropped on an app icon: open them with that app.
+    Open {
+        app_id: AppId,
+        paths: Vec<PathBuf>,
+    },
 }
 
-/// Lixeira column `[left, right)` in client px, kept current by the application so the drop
-/// effect (a synchronous OLE answer) knows where the bin is.
-pub type TrashZone = Arc<Mutex<Option<(i32, i32)>>>;
+/// Where things can land, in client px, kept current by the application so the drop effect
+/// (a synchronous OLE answer) knows them.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct DropZones {
+    /// Lixeira column `[left, right)`.
+    pub trash: Option<(i32, i32)>,
+    /// App icon columns `[left, right)`; the gaps between them stay pin slots.
+    pub apps: Vec<(i32, i32, AppId)>,
+}
+
+/// Shared drop zones (named for the Lixeira, its first zone).
+pub type TrashZone = Arc<Mutex<DropZones>>;
+
+/// What a drop at a point would do.
+#[derive(Debug, Clone, PartialEq)]
+enum Landing {
+    Recycle,
+    Pin,
+    Open(AppId),
+    Nothing,
+}
+
+/// Files over the Lixeira are recycled; an app (`pinnable`) is pinned anywhere else; files
+/// over an app icon open with it.
+fn landing(z: &DropZones, x: i32, pinnable: bool, files: bool) -> Landing {
+    let inside = |l: i32, r: i32| x >= l && x < r;
+    if files && z.trash.is_some_and(|(l, r)| inside(l, r)) {
+        Landing::Recycle
+    } else if pinnable {
+        Landing::Pin
+    } else if let Some((_, _, id)) = z.apps.iter().find(|(l, r, _)| files && inside(*l, *r)) {
+        Landing::Open(id.clone())
+    } else {
+        Landing::Nothing
+    }
+}
 
 type Sink = Box<dyn FnMut(DropInput) + Send>;
 
@@ -135,26 +175,24 @@ impl DropTarget {
         }
     }
 
-    fn on_trash(&self, x: i32) -> bool {
+    fn landing(&self, x: i32) -> Landing {
         let files = self.files.lock().is_ok_and(|f| *f);
-        files
-            && self
-                .trash
-                .lock()
-                .is_ok_and(|t| t.is_some_and(|(l, r)| x >= l && x < r))
+        let pinnable = self.has_pending();
+        self.trash
+            .lock()
+            .map_or(Landing::Nothing, |z| landing(&z, x, pinnable, files))
     }
 
-    /// Reports the position and answers the drop effect: move to the bin, link (pin) or none.
+    /// Reports the position and answers the drop effect: move to the bin, link (pin), copy
+    /// (open with an app) or none.
     fn over(&self, pt: &POINTL, out: *mut DROPEFFECT) {
         let (x, y) = self.client(pt);
-        let on_trash = self.on_trash(x);
-        let pinnable = self.has_pending();
-        let e = if on_trash {
-            DROPEFFECT_MOVE
-        } else if pinnable {
-            DROPEFFECT_LINK
-        } else {
-            DROPEFFECT_NONE
+        let land = self.landing(x);
+        let e = match land {
+            Landing::Recycle => DROPEFFECT_MOVE,
+            Landing::Pin => DROPEFFECT_LINK,
+            Landing::Open(_) => DROPEFFECT_COPY,
+            Landing::Nothing => DROPEFFECT_NONE,
         };
         if !out.is_null() {
             // SAFETY: OLE passes a valid in/out pointer (checked non-null).
@@ -164,8 +202,12 @@ impl DropTarget {
             self.send(DropInput::Over {
                 x,
                 y,
-                pinnable,
-                on_trash,
+                pinnable: land == Landing::Pin,
+                on_trash: land == Landing::Recycle,
+                open_on: match land {
+                    Landing::Open(id) => Some(id),
+                    _ => None,
+                },
             });
         }
     }
@@ -217,18 +259,24 @@ impl IDropTarget_Impl for DropTarget_Impl {
         effect: *mut DROPEFFECT,
     ) -> windows::core::Result<()> {
         let (x, y) = self.client(pt);
-        let on_trash = self.on_trash(x);
+        let land = self.landing(x);
         let app = self.pending.lock().ok().and_then(|mut p| p.take());
-        let paths = if on_trash {
-            data.as_ref().map(file_paths).unwrap_or_default()
-        } else {
-            Vec::new()
+        let paths = match land {
+            Landing::Recycle | Landing::Open(_) => {
+                data.as_ref().map(file_paths).unwrap_or_default()
+            }
+            _ => Vec::new(),
         };
-        let (input, e) = match app {
+        let (input, e) = match (land, app) {
             // NONE, not MOVE: a reported move lets the source delete the originals itself
             // (permanently). We recycle them on a worker instead.
-            _ if !paths.is_empty() => (DropInput::Recycle { paths }, DROPEFFECT_NONE),
-            Some(app) if !on_trash => (DropInput::Drop { x, y, app }, DROPEFFECT_LINK),
+            (Landing::Recycle, _) if !paths.is_empty() => {
+                (DropInput::Recycle { paths }, DROPEFFECT_NONE)
+            }
+            (Landing::Open(app_id), _) if !paths.is_empty() => {
+                (DropInput::Open { app_id, paths }, DROPEFFECT_COPY)
+            }
+            (Landing::Pin, Some(app)) => (DropInput::Drop { x, y, app }, DROPEFFECT_LINK),
             _ => (DropInput::Leave, DROPEFFECT_NONE),
         };
         self.set_pending(None, false);
@@ -414,6 +462,38 @@ mod tests {
         )
         .unwrap();
         assert!(matches!(start_exe.target, LaunchTarget::Executable { .. }));
+    }
+
+    #[test]
+    fn drop_lands_on_bin_pin_or_app_icon() {
+        let foo = AppId::from_executable_path(r"C:\Apps\foo.exe");
+        let z = DropZones {
+            trash: Some((300, 340)),
+            apps: vec![(100, 144, foo.clone())],
+        };
+        assert_eq!(landing(&z, 320, false, true), Landing::Recycle);
+        assert_eq!(
+            landing(&z, 320, true, true),
+            Landing::Recycle,
+            "bin wins for files"
+        );
+        assert_eq!(
+            landing(&z, 120, true, true),
+            Landing::Pin,
+            "an app pins, even on an icon"
+        );
+        assert_eq!(landing(&z, 120, false, true), Landing::Open(foo));
+        assert_eq!(
+            landing(&z, 144, false, true),
+            Landing::Nothing,
+            "gap between icons"
+        );
+        assert_eq!(
+            landing(&z, 120, false, false),
+            Landing::Nothing,
+            "not files"
+        );
+        assert_eq!(landing(&z, 200, true, false), Landing::Pin);
     }
 
     #[test]

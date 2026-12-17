@@ -1,7 +1,7 @@
 //! Pure helpers of the Dock composition: tokens from config, frame geometry, labels and the
 //! first-run pins. No OS calls, so they are tested on any platform.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use crate::animation::magnify::MagnifyParams;
@@ -152,6 +152,7 @@ pub fn tooltip_text(item: &DockItem, audio: Option<AudioState>) -> Option<String
             SystemControlKind::TrayOverflow => "Mostrar ícones ocultos".into(),
         },
         DockItem::ShowDesktop => "Mostrar área de trabalho".into(),
+        DockItem::Minimized { name, .. } => format!("{name} (minimizada)"),
         DockItem::Divider | DockItem::Clock => return None,
     })
 }
@@ -194,8 +195,23 @@ pub enum MenuAction {
     /// Starts the app (also a new instance when it is running).
     Launch(AppId),
     Show(AppId),
+    /// One window of the window list (also "Restaurar" on a minimized window).
+    FocusWindow(WindowId),
+    /// Graceful close request to one window.
+    CloseWindow(WindowId),
     Minimize(AppId),
+    /// "Sair": a graceful close request to every window of the app (RF-008).
     Close(AppId),
+    /// Per-user sign-in entry for this exe ("Abrir ao iniciar"), set to `enabled`.
+    SetOpenAtLogin {
+        exe: PathBuf,
+        enabled: bool,
+    },
+    ShowInExplorer(PathBuf),
+    /// Shift held: asks before `ForceQuit`.
+    ConfirmForceQuit(AppId),
+    ForceQuit(AppId),
+    Cancel,
     MoveLeft(AppId),
     MoveRight(AppId),
     OpenRecycleBin,
@@ -205,68 +221,127 @@ pub enum MenuAction {
     DockOptions,
 }
 
-/// One menu line: label, enabled, action. `None` = separator.
-pub type MenuLine = Option<(String, bool, MenuAction)>;
+/// One menu line: label, enabled, checked, action. `None` = separator.
+pub type MenuLine = Option<(String, bool, bool, MenuAction)>;
 
 /// Facts about the clicked app the menu depends on.
 #[derive(Debug, Clone, Default)]
 pub struct AppMenuFacts {
     /// Index in the pinned list and its length, when pinned.
     pub pinned: Option<(usize, usize)>,
-    pub windows: usize,
+    /// Open windows in first-seen order, with their titles (personal data: never logged).
+    pub windows: Vec<(WindowId, String)>,
     /// Pin built from the running app, offered when it is not pinned.
     pub pin: Option<PinnedApp>,
+    /// File behind the app ("Mostrar no Explorer"); `None` for packaged apps.
+    pub file: Option<PathBuf>,
+    /// Whether the exe starts at sign-in; `None` hides the entry (not an exe, or unreadable).
+    pub open_at_login: Option<bool>,
+    /// Shift was held when the menu opened: offer "Forçar saída…".
+    pub force: bool,
+}
+
+fn line(label: impl Into<String>, enabled: bool, action: MenuAction) -> MenuLine {
+    Some((label.into(), enabled, false, action))
+}
+
+/// Window title as a menu label: `&` would be a mnemonic, long titles are cut.
+fn window_label(title: &str, fallback: &str) -> String {
+    const MAX: usize = 48;
+    let t = title.trim();
+    let t = if t.is_empty() { fallback } else { t };
+    let mut out: String = t.chars().take(MAX).collect();
+    if t.chars().count() > MAX {
+        out.push('…');
+    }
+    out.replace('&', "&&")
 }
 
 /// Context menu of an item (right click). Source language pt-BR.
 pub fn context_menu(item: &DockItem, facts: &AppMenuFacts) -> Vec<MenuLine> {
-    let line =
-        |label: &str, enabled: bool, action: MenuAction| Some((label.to_owned(), enabled, action));
     let mut out = Vec::new();
     match item {
         DockItem::App(app) => {
             let id = &app.app_id;
-            let running = facts.windows > 0;
-            out.push(line(
+            let running = !facts.windows.is_empty();
+            let windows: Vec<MenuLine> = facts
+                .windows
+                .iter()
+                .map(|(w, title)| {
+                    line(
+                        window_label(title, &app.display_name),
+                        true,
+                        MenuAction::FocusWindow(*w),
+                    )
+                })
+                .collect();
+            let mut open = vec![line(
                 if running { "Nova janela" } else { "Abrir" },
                 true,
                 MenuAction::Launch(id.clone()),
-            ));
+            )];
             if running {
-                out.push(line("Mostrar janela", true, MenuAction::Show(id.clone())));
-                out.push(line("Minimizar", true, MenuAction::Minimize(id.clone())));
-                out.push(line(
-                    if facts.windows > 1 {
-                        "Fechar todas as janelas"
-                    } else {
-                        "Fechar janela"
-                    },
-                    true,
-                    MenuAction::Close(id.clone()),
-                ));
+                open.push(line("Mostrar janela", true, MenuAction::Show(id.clone())));
+                open.push(line("Minimizar", true, MenuAction::Minimize(id.clone())));
             }
-            out.push(None);
-            match (facts.pinned, &facts.pin) {
-                (Some((i, len)), _) => {
-                    out.push(line("Remover da Dock", true, MenuAction::Unpin(id.clone())));
-                    out.push(line(
+            let mut options = match (facts.pinned, &facts.pin) {
+                (Some((i, len)), _) => vec![
+                    line("Remover da Dock", true, MenuAction::Unpin(id.clone())),
+                    line(
                         "Mover para a esquerda",
                         i > 0,
                         MenuAction::MoveLeft(id.clone()),
-                    ));
-                    out.push(line(
+                    ),
+                    line(
                         "Mover para a direita",
                         i + 1 < len,
                         MenuAction::MoveRight(id.clone()),
+                    ),
+                ],
+                (None, Some(pin)) => {
+                    vec![line("Manter na Dock", true, MenuAction::Pin(pin.clone()))]
+                }
+                (None, None) => Vec::new(),
+            };
+            if let (Some(on), Some(exe)) = (facts.open_at_login, &facts.file) {
+                options.push(Some((
+                    "Abrir ao iniciar".into(),
+                    true,
+                    on,
+                    MenuAction::SetOpenAtLogin {
+                        exe: exe.clone(),
+                        enabled: !on,
+                    },
+                )));
+            }
+            if let Some(file) = &facts.file {
+                options.push(line(
+                    "Mostrar no Explorer",
+                    true,
+                    MenuAction::ShowInExplorer(file.clone()),
+                ));
+            }
+            let mut quit = Vec::new();
+            if running {
+                quit.push(line("Sair", true, MenuAction::Close(id.clone())));
+                if facts.force {
+                    quit.push(line(
+                        "Forçar saída…",
+                        true,
+                        MenuAction::ConfirmForceQuit(id.clone()),
                     ));
                 }
-                (None, Some(pin)) => {
-                    out.push(line("Manter na Dock", true, MenuAction::Pin(pin.clone())))
-                }
-                (None, None) => {
-                    out.pop();
+            }
+            for section in [windows, open, options, quit] {
+                if !section.is_empty() {
+                    out.extend(section);
+                    out.push(None);
                 }
             }
+        }
+        DockItem::Minimized { window, .. } => {
+            out.push(line("Restaurar", true, MenuAction::FocusWindow(*window)));
+            out.push(line("Fechar", true, MenuAction::CloseWindow(*window)));
             out.push(None);
         }
         DockItem::RecycleBin { full } => {
@@ -292,12 +367,72 @@ pub fn context_menu(item: &DockItem, facts: &AppMenuFacts) -> Vec<MenuLine> {
     out
 }
 
+/// Second step of "Forçar saída…": the kill only runs from this menu.
+pub fn force_quit_confirm(app_id: &AppId, name: &str) -> Vec<MenuLine> {
+    vec![
+        line(
+            format!("Forçar saída de {}?", window_label(name, "")),
+            false,
+            MenuAction::Cancel,
+        ),
+        None,
+        line("Forçar saída", true, MenuAction::ForceQuit(app_id.clone())),
+        line("Cancelar", true, MenuAction::Cancel),
+    ]
+}
+
+/// File behind an app for Explorer and sign-in: its exe-path identity, else the pin's target,
+/// else its window's exe. `None` for packaged apps (AppUserModelID), which have no such file.
+pub fn app_file(
+    app_id: &AppId,
+    target: Option<&LaunchTarget>,
+    exe: Option<&AppId>,
+) -> Option<PathBuf> {
+    let s = app_id.as_str();
+    if is_path(s) {
+        return Some(s.into());
+    }
+    if s.contains('!') {
+        return None;
+    }
+    match target {
+        Some(LaunchTarget::Executable { path, .. }) | Some(LaunchTarget::Shortcut { path }) => {
+            Some(path.clone())
+        }
+        _ => exe.map(|e| e.as_str().into()),
+    }
+}
+
+pub fn is_exe(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("exe"))
+}
+
+fn is_path(s: &str) -> bool {
+    s.as_bytes().get(1) == Some(&b':') || s.starts_with("\\\\")
+}
+
+/// Target that opens dropped files with an app: a shortcut whose identity is its exe is opened
+/// through the exe, because the shell ignores parameters on a document such as a `.lnk`.
+pub fn open_with_target(app_id: &AppId, target: LaunchTarget) -> LaunchTarget {
+    match target {
+        LaunchTarget::Shortcut { .. }
+            if is_exe(Path::new(app_id.as_str())) && is_path(app_id.as_str()) =>
+        {
+            LaunchTarget::Executable {
+                path: app_id.as_str().into(),
+                args: Vec::new(),
+            }
+        }
+        t => t,
+    }
+}
+
 /// Pin for a running, unpinned app: keeps its identity (so its windows stay grouped) and
 /// launches through the exe unless the id is a packaged AppUserModelID.
 pub fn pin_for_running(app_id: &AppId, name: &str, exe: Option<&AppId>) -> PinnedApp {
     let s = app_id.as_str();
-    let is_path = s.as_bytes().get(1) == Some(&b':') || s.starts_with("\\\\");
-    let target = match (is_path, exe) {
+    let target = match (is_path(s), exe) {
         (true, _) => LaunchTarget::Executable {
             path: s.into(),
             args: Vec::new(),
@@ -617,7 +752,7 @@ mod tests {
         lines
             .iter()
             .map(|l| match l {
-                Some((t, e, _)) => (t.clone(), *e),
+                Some((t, e, _, _)) => (t.clone(), *e),
                 None => ("-".into(), true),
             })
             .collect()
@@ -652,24 +787,90 @@ mod tests {
             &app_item("y", 2),
             &AppMenuFacts {
                 pinned: None,
-                windows: 2,
+                windows: vec![
+                    (WindowId(0), "Doc & notas".into()),
+                    (WindowId(1), " ".into()),
+                ],
                 pin: Some(pin.clone()),
+                file: Some("c:\\a\\y.exe".into()),
+                open_at_login: Some(true),
+                force: false,
             },
         );
         assert_eq!(
             labels(&running),
             l(&[
+                ("Doc && notas", true),
+                ("y", true),
+                ("-", true),
                 ("Nova janela", true),
                 ("Mostrar janela", true),
                 ("Minimizar", true),
-                ("Fechar todas as janelas", true),
                 ("-", true),
                 ("Manter na Dock", true),
+                ("Abrir ao iniciar", true),
+                ("Mostrar no Explorer", true),
+                ("-", true),
+                ("Sair", true),
                 ("-", true),
                 ("Opções da Dock…", true),
             ])
         );
-        assert!(matches!(&running[5], Some((_, _, MenuAction::Pin(p))) if *p == pin));
+        assert!(matches!(
+            &running[1],
+            Some((_, _, _, MenuAction::FocusWindow(WindowId(1))))
+        ));
+        assert!(matches!(&running[7], Some((_, _, _, MenuAction::Pin(p))) if *p == pin));
+        assert!(matches!(
+            &running[8],
+            Some((
+                _,
+                _,
+                true,
+                MenuAction::SetOpenAtLogin { enabled: false, .. }
+            ))
+        ));
+        assert!(matches!(
+            &running[11],
+            Some((_, _, _, MenuAction::Close(_)))
+        ));
+        // Shift held: force quit appears after "Sair" and only asks first.
+        let forced = context_menu(
+            &app_item("y", 1),
+            &AppMenuFacts {
+                windows: vec![(WindowId(0), "t".into())],
+                force: true,
+                ..AppMenuFacts::default()
+            },
+        );
+        let i = forced
+            .iter()
+            .position(|l| matches!(l, Some((_, _, _, MenuAction::ConfirmForceQuit(_)))))
+            .unwrap();
+        assert!(matches!(&forced[i - 1], Some((t, _, _, MenuAction::Close(_))) if t == "Sair"));
+        let confirm = force_quit_confirm(&AppId::from_executable_path("c:\\a\\y.exe"), "Y");
+        assert_eq!(confirm.len(), 4);
+        assert!(matches!(
+            &confirm[0],
+            Some((_, false, _, MenuAction::Cancel))
+        ));
+        assert!(matches!(
+            &confirm[2],
+            Some((_, true, _, MenuAction::ForceQuit(_)))
+        ));
+        // Not running: no quit entries, no force quit even with Shift.
+        let idle = labels(&context_menu(
+            &app_item("z", 0),
+            &AppMenuFacts {
+                force: true,
+                ..AppMenuFacts::default()
+            },
+        ));
+        assert!(
+            !idle
+                .iter()
+                .any(|(t, _)| t == "Sair" || t.starts_with("Forçar"))
+        );
         let bin = context_menu(
             &DockItem::RecycleBin { full: false },
             &AppMenuFacts::default(),
@@ -683,6 +884,27 @@ mod tests {
                 ("Opções da Dock…", true)
             ])
         );
+        let min = context_menu(
+            &DockItem::Minimized {
+                window: WindowId(7),
+                app_id: AppId::from_executable_path("c:\\a\\m.exe"),
+                name: "M".into(),
+            },
+            &AppMenuFacts::default(),
+        );
+        assert_eq!(
+            labels(&min),
+            l(&[
+                ("Restaurar", true),
+                ("Fechar", true),
+                ("-", true),
+                ("Opções da Dock…", true)
+            ])
+        );
+        assert!(matches!(
+            &min[1],
+            Some((_, _, _, MenuAction::CloseWindow(WindowId(7))))
+        ));
         assert_eq!(
             labels(&context_menu(&DockItem::Clock, &AppMenuFacts::default())),
             l(&[("Opções da Dock…", true)])
@@ -705,8 +927,38 @@ mod tests {
         );
         assert!(matches!(
             chip[0],
-            Some((_, _, MenuAction::System(SystemSurface::SoundOutput)))
+            Some((_, _, _, MenuAction::System(SystemSurface::SoundOutput)))
         ));
+    }
+
+    #[test]
+    fn app_file_and_open_with_targets() {
+        let exe = AppId::from_executable_path("C:\\Apps\\Foo.exe");
+        assert_eq!(app_file(&exe, None, None), Some("c:\\apps\\foo.exe".into()));
+        let pkg = AppId::from_app_user_model_id("Microsoft.WindowsCalculator_8wekyb3d8bbwe!App");
+        assert_eq!(app_file(&pkg, None, Some(&exe)), None, "packaged: no file");
+        let named = AppId::from_app_user_model_id("Some.App");
+        let lnk = LaunchTarget::Shortcut {
+            path: "C:\\x\\Foo.lnk".into(),
+        };
+        assert_eq!(
+            app_file(&named, Some(&lnk), None),
+            Some("C:\\x\\Foo.lnk".into())
+        );
+        assert!(is_exe(Path::new("c:\\a\\b.EXE")));
+        assert!(!is_exe(Path::new("c:\\a\\b.lnk")));
+        // A pinned shortcut whose identity is its exe opens files through the exe.
+        assert_eq!(
+            open_with_target(&exe, lnk.clone()),
+            LaunchTarget::Executable {
+                path: "c:\\apps\\foo.exe".into(),
+                args: Vec::new()
+            }
+        );
+        let unresolved = AppId::from_executable_path("C:\\x\\Foo.lnk");
+        assert_eq!(open_with_target(&unresolved, lnk.clone()), lnk);
+        assert_eq!(window_label("", "App"), "App");
+        assert_eq!(window_label(&"x".repeat(60), "App").chars().count(), 49);
     }
 
     #[test]
