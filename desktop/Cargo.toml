@@ -1,0 +1,94 @@
+[package]
+name = "winmcdock"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+description = "Native floating dock for Windows"
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "windock"
+path = "src/main.rs"
+
+[dependencies]
+# derive for the versioned JSON config and the persisted domain types (ADR-005)
+serde = { version = "1", features = ["derive"] }
+# config file format and version-aware migration over raw values (ADR-005)
+serde_json = "1"
+# typed error enums per module without hand-written Display/Error impls
+thiserror = "2"
+# structured local diagnostics (ADR-006)
+tracing = { version = "0.1", default-features = false, features = ["std"] }
+# formats tracing events into the rotating local log file; no env-filter/regex, no ansi
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }
+# Control Center UI: winit backend + software renderer only, no GPU context (ADR-003, ADR-010, PoC-B)
+slint = { version = "=1.19.1", default-features = false, features = ["std", "backend-winit", "renderer-software", "compat-1-2", "accessibility"] }
+# CPU 2D rasterizer for the Dock's layered window (ADR-010, PoC-A)
+tiny-skia = { version = "0.12", default-features = false, features = ["std", "simd"] }
+# glyph outlines for the Dock's clock and tooltips, drawn into the tiny-skia frame
+ab_glyph = "0.2"
+
+[build-dependencies]
+# compiles ui/*.slint at build time
+slint-build = "=1.19.1"
+
+# Win32, Shell, DWM, Core Audio bindings (ADR-004). Feature list is the adapter's whole OS surface.
+[target.'cfg(target_os = "windows")'.dependencies]
+# `#[implement]` for our own COM callbacks (volume, later shell events) instead of hand-written vtables
+windows-core = "0.101"
+windows = { version = "0.101", features = [
+    "ApplicationModel",
+    "Graphics_Imaging",
+    "Media_Control",
+    "Storage_Streams",
+    "UI_Notifications_Management",
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_Media_Audio",
+    "Win32_Media_Audio_Endpoints",
+    "Win32_Networking_NetworkListManager",
+    "Win32_Networking_WinHttp",
+    "Win32_Security",
+    "Win32_Security_Cryptography",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Ole",
+    "Win32_System_Power",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Registry",
+    "Win32_System_SystemServices",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_System_Variant",
+    "Win32_UI_Accessibility",
+    "Win32_UI_Controls",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_Shell_PropertiesSystem",
+    "Win32_UI_TextServices",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+opt-level = 3
+
+# Fast optimized builds for scripts/dev-live.ps1: incremental, no LTO, parallel codegen.
+[profile.dev-live]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true
+strip = false
