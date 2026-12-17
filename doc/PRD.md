@@ -58,6 +58,7 @@ Prioridade (MoSCoW): **Deve** · **Deveria** · **Poderia** · **Pesquisa** (dep
 | RF-027 | Mídia em reprodução (GSMTC) | Deveria | 4/5 | PoC-20 (viável sem pacote) |
 | RF-033 | Ilha (pílula no topo: mídia, aviso de volume, avisos recentes) | Deveria | 5 | RF-027, RF-011, PoC-11, PoC-20 |
 | RF-034 | Atualização pelo próprio app (iniciada pelo usuário) | Deveria | 0.1.0, se o ADR-019 for aceito | RF-024, ADR-019 |
+| RF-036 | Teclado e leitor de tela na Dock (modo de foco, UI Automation, alto contraste) | Deve | 0.1.0 (aprovado em 17/dez/2026) | RNF-011, ADR-022 |
 
 Nota por plataforma: RF-016 é exclusivo do Windows (painéis do KDE e do GNOME estão fora de escopo). RF-011, RF-018 e RF-019 variam por plataforma; a matriz Suportado / Degradado / Indisponível fica em [PLATFORM-INTEGRATION](PLATFORM-INTEGRATION.md).
 
@@ -108,6 +109,13 @@ Critérios de aceite:
 - DADO um aplicativo com janela minimizada, QUANDO o usuário clicar no ícone, ENTÃO a janela é restaurada e recebe foco ou, se o sistema impedir, o item sinaliza atenção (Attention) em vez de falhar em silêncio.
 - DADO um aplicativo com janela em primeiro plano, QUANDO clicado, ENTÃO a ação segue o comportamento definido (minimizar ou alternar), documentado no DESIGN.
 
+Minimizar no ícone (paridade com a Dock do macOS, aprovada pelo mantenedor em 17/dez/2026; PoC-22): ao minimizar ou restaurar pela Dock, a janela encolhe até o ícone e volta dele (Janelas → "Efeito ao minimizar", `windows.minimize_effect`: Nenhum ou Escala, padrão Escala). O Windows não aceita o ícone como alvo da própria animação, então o efeito é da Dock (miniatura DWM numa janela própria) e vale só para ações da Dock; minimizar pela barra de título mantém a animação do Windows. Opcional, "Janelas minimizadas na Dock" (`windows.minimized_section`, padrão desligado, como no macOS) mostra cada janela minimizada como miniatura ao vivo antes da Lixeira.
+
+- DADO o efeito Escala e uma janela em primeiro plano, QUANDO o clique na Dock a minimizar, ENTÃO a miniatura da janela vai até o ícone do app em cerca de 250 ms e some.
+- DADO uma janela minimizada, QUANDO o clique na Dock a restaurar, ENTÃO a miniatura sai do ícone até o lugar da janela, e só então a janela volta e recebe o foco.
+- DADO movimento reduzido (Windows ou Animações) ou o efeito Nenhum, QUANDO a Dock minimizar ou restaurar, ENTÃO a ação é imediata, sem efeito.
+- DADO a seção ligada, QUANDO uma janela for minimizada por qualquer meio, ENTÃO ela aparece antes da Lixeira, depois de um divisor; restaurada ou fechada, ela sai; o clique nela restaura a janela.
+
 ### RF-006 — Dynamic Magnification
 
 Ampliação progressiva dos ícones: o ícone próximo ao cursor aumenta e influencia proporcionalmente os vizinhos. Considera distância horizontal, interpolação, escala progressiva, transições suaves, reposicionamento dos adjacentes, prevenção de sobreposição e estabilidade das áreas interativas.
@@ -133,6 +141,12 @@ Critérios de aceite:
 - DADO um aplicativo na Dock, QUANDO o usuário abrir o menu de contexto, ENTÃO só aparecem as ações aplicáveis ao estado (ex.: "Desafixar" só para fixados).
 - DADO a ação de fechar janela, QUANDO acionada, ENTÃO é enviado um pedido de fechamento da janela, nunca encerramento forçado de processo.
 
+Paridade com a Dock do macOS (aprovada pelo mantenedor em 17/dez/2026): o menu de um app lista as janelas abertas pelo título (o clique traz a janela para a frente); traz "Abrir ao iniciar" (caixa de seleção; valor por usuário em `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` apontando para o exe do app; oculto para apps empacotados, sem caminho documentado), "Mostrar no Explorer" (`SHOpenFolderAndSelectItems`; oculto para apps empacotados) e "Sair" (pedido de fechamento a todas as janelas do app, `WM_CLOSE`; substitui "Fechar janela/Fechar todas as janelas"). Com Shift pressionado ao abrir o menu aparece "Forçar saída…", que só age depois de uma confirmação num segundo menu ("Forçar saída de X?" → "Forçar saída" / "Cancelar") e usa `TerminateProcess` nos processos donos das janelas, do mesmo usuário e sem admin; nunca no próprio WinMcDock, em processos críticos (`IsProcessCritical`) nem nos hospedeiros do shell (Explorer, DWM, ApplicationFrameHost e afins). Janela minimizada na seção própria: "Restaurar" e "Fechar".
+
+- DADO um app em execução, QUANDO o menu abrir, ENTÃO cada janela aparece pelo título e o clique ativa aquela janela.
+- DADO um app de exe, QUANDO o usuário marcar "Abrir ao iniciar", ENTÃO passa a existir um valor em `HKCU\...\Run` que inicia esse exe; desmarcar remove os valores do usuário que o iniciam (o `WinMcDock` da própria Dock nunca é tocado).
+- DADO o Shift solto, QUANDO o menu abrir, ENTÃO "Forçar saída…" não aparece; com Shift, só encerra após a confirmação.
+
 ### RF-009 — Drag and drop
 
 Reorganiza aplicativos fixados por arrastar e soltar e persiste a ordem.
@@ -147,6 +161,7 @@ Critérios de aceite:
 - DADO o menu de contexto de um fixado, QUANDO o usuário escolher "Mover para a esquerda/direita", ENTÃO a ordem muda sem mouse de arraste.
 - DADO um app em execução não fixado, QUANDO o usuário o arrastar para entre os fixados e soltar, ENTÃO ele é fixado naquela posição.
 - DADO arquivos arrastados do Explorer, QUANDO forem soltos sobre a Lixeira da Dock, ENTÃO vão para a Lixeira do Windows (podem ser restaurados) e a Lixeira fica destacada durante o arraste.
+- DADO arquivos ou pastas (não apps) arrastados do Explorer, QUANDO passarem sobre o ícone de um app (fixado ou em execução), ENTÃO o ícone fica destacado, e ao soltar os itens abrem com esse app (exe: caminhos como argumentos via `ShellExecuteEx`; app empacotado: `IApplicationActivationManager::ActivateForFile`, só para os tipos que ele declara). Entre ícones nada acontece; um app arrastado continua sendo fixado; a Lixeira mantém o comportamento próprio; janela minimizada não aceita soltura.
 
 ### RF-010 — Relógio e calendário
 
@@ -191,6 +206,10 @@ Ocultação automática com modos: sempre visível, ocultação automática, exi
 Critérios de aceite:
 - DADO o modo automático, QUANDO o cursor sair da região da Dock, ENTÃO ela se oculta com transição e QUANDO o cursor tocar a borda, ENTÃO reaparece.
 - DADO um aplicativo em tela cheia, QUANDO ativo e o modo habilitado, ENTÃO a Dock não cobre o conteúdo.
+- DADO "Ocultar e mostrar a Dock automaticamente" ligado (`behavior.auto_hide`, padrão desligado; Geral), QUANDO o cursor sair da Dock, ENTÃO ela desliza para fora depois de `behavior.auto_hide_hide_delay_ms` (padrão 500 ms) e QUANDO o cursor encostar na borda de baixo daquele monitor por `behavior.auto_hide_show_delay_ms` (padrão 200 ms), ENTÃO ela volta. Cada monitor com Dock se oculta por conta própria.
+- DADO a ocultação automática ligada, QUANDO o Control Center, um menu de contexto, um painel da bandeja, a prévia de janelas, um arraste, a animação de abertura de um app ou o modo de foco por teclado estiver ativo, ENTÃO a Dock fica visível (e reaparece se estava oculta) e só se oculta depois que isso acabar.
+- DADO a barra principal ligada (RF-016) e a ocultação automática ligada, QUANDO a Dock estiver visível ou oculta, ENTÃO nenhuma faixa de AppBar é reservada (janelas maximizadas usam a tela inteira, como no macOS) e a barra nativa continua oculta; QUANDO a ocultação for desligada, ENTÃO a faixa volta a ser reservada.
+- DADO a Dock oculta ou parada, QUANDO nada acontecer, ENTÃO nenhum timer roda: só há frames durante o deslize e um timer único enquanto um atraso está pendente (ADR-007). A borda é detectada pela própria janela da Dock (faixa invisível de 2 px), sem hook global nem leitura periódica do cursor.
 
 ### RF-014 — Inicialização com o Windows
 
@@ -339,6 +358,19 @@ Critérios de aceite:
 - DADO "Mostrar avisos recentes na Ilha" ligado pelo usuário e o acesso às notificações ainda não permitido, QUANDO a opção for ligada, ENTÃO a WinMcDock pede o acesso ao Windows uma vez, sem esperar a resposta.
 - Aviso de volume (RF-011) na Ilha: pendente.
 
+### RF-036 — Teclado e leitor de tela na Dock
+
+A Dock pode ser usada sem mouse e lida por leitores de tela. Pedido aprovado pelo mantenedor em 17/dez/2026 ("Teclado + acessível"). Decisão técnica: ADR-022.
+
+Critérios de aceite:
+- DADO o atalho configurado (padrão Win+Shift+D; Geral → "Atalho para focar a Dock": Desligado, Win+Shift+D, Ctrl+Alt+D ou Ctrl+F3), QUANDO pressionado, ENTÃO a Dock recebe o foco e o anel de foco aparece no app em primeiro plano, ou no primeiro item. Uma Dock oculta automaticamente aparece e fica à mostra enquanto o modo durar.
+- DADO o modo de foco, QUANDO o usuário usar ←/→, Home/End, ENTÃO o anel anda entre os itens (divisórias puladas, sem dar a volta) e a dica do item aparece. Enter ou Espaço ativam o item como um clique, Shift+F10 ou a tecla Menu abrem o menu de contexto, e Esc sai e devolve o foco à janela anterior.
+- DADO o modo de foco, QUANDO o usuário clicar na Dock, trocar de janela ou ficar 30 s sem tecla, ENTÃO o modo termina e as teclas voltam a ser dos outros apps.
+- DADO o mouse, QUANDO o usuário só usar o ponteiro, ENTÃO o anel de foco nunca aparece.
+- DADO um cliente UI Automation (Narrador, Inspect), QUANDO ler a Dock principal, ENTÃO encontra uma barra de ferramentas "WinMcDock" com um filho por item (divisórias fora), com nome (app, "Volume: 62%", "Relógio 10:31, …"), papel Botão (relógio: item de lista), estado em `ItemStatus` ("Aberto, fixado, em primeiro plano"), retângulo na tela e Invoke que ativa o item.
+- DADO o alto contraste do Windows ligado, QUANDO a Dock for desenhada, ENTÃO usa as cores do sistema, opacas, inclusive no anel de foco.
+- Fora desta versão: cópias da Dock nos outros monitores sem UI Automation.
+
 ### RF-034 — Atualização pelo próprio app (iniciada pelo usuário)
 
 Na cópia portátil, o usuário verifica se há versão nova no GitHub Releases e atualiza no próprio lugar com um clique, sem baixar o ZIP de novo. A verificação só acontece por pedido: botão "Verificar atualizações" em Control Center → Sobre, ou a opção "Verificar ao abrir", desligada por padrão. Nada é baixado nem instalado sem o clique em "Atualizar". Pedido do mantenedor (16/dez/2026). Decisão, contrato de assets e modelo de ameaças: ADR-019 (Proposta) e [SECURITY](../SECURITY.md).
@@ -369,7 +401,7 @@ Todos os valores são **metas preliminares, não resultados medidos**. Nenhum re
 | RNF-008 | Segurança | Sem admin, sem injeção, sem alteração permanente do sistema | Todo o ciclo de uso | Revisão conforme [SECURITY](../SECURITY.md); auditoria de dependências |
 | RNF-009 | Privacidade | Nenhum dado sai da máquina; logs sem dado pessoal desnecessário | Operação normal | Revisão de código e de logs; ausência de acesso à rede |
 | RNF-010 | Compatibilidade | Windows 11 22H2 ou superior, x64; Explorer padrão; coexistência com a barra nativa | Alvo de validação | Matriz de testes manuais e automatizados |
-| RNF-011 | Acessibilidade | Teclado, foco visível, contraste, escala de texto, alto contraste, redução de movimento e UI Automation (via AccessKit do Slint — validar) | Todas as telas e a Dock | Checklist de acessibilidade; teste com leitor de tela |
+| RNF-011 | Acessibilidade | Teclado, foco visível, contraste, escala de texto, alto contraste, redução de movimento e UI Automation (Control Center pelo AccessKit do Slint; Dock por provedor UIA próprio, ADR-022) | Todas as telas e a Dock | Checklist de acessibilidade; teste com leitor de tela |
 | RNF-012 | Manutenibilidade | Módulos com fronteira clara; `unsafe` só em `platform/` (adapter Windows; adapter Linux a partir da Fase 7), conforme ADR-004; clippy sem warnings | Todo o código | Quality gates em [QUALITY](QUALITY.md); revisão |
 | RNF-013 | Testabilidade | `core`, `config` e `animation` testáveis sem Windows real (sem FFI) | Testes unitários | Testes rodando sem dependência de plataforma |
 | RNF-014 | Observabilidade | `tracing` estruturado, log local rotativo, nível configurável, sem envio remoto | Execução normal e falhas | Inspeção do log; teste de rotação |

@@ -31,6 +31,7 @@ WinMcDock não é produto oficial da Apple nem da Microsoft e não tem associaç
 | ADR-019 | Atualização iniciada pelo usuário via GitHub Releases (WinHTTP + CNG, sem crate nova) | Aceita (16/dez/2026) — repositório público na release; assinatura digital fica para depois |
 | ADR-020 | Modo "barra principal": ocultar a barra nativa (auto-hide documentado + ocultar as janelas da barra, classes internas do Explorer) e reservar a faixa da Dock como AppBar | Aceita (16/dez/2026) — camada B como exceção; encerramento forçado aceito sem processo vigia |
 | ADR-021 | Painéis próprios da bandeja (volume, rede, idioma) acima da pílula; troca da saída de áudio por `IPolicyConfig` (não documentada) como exceção, com recuo para `ms-settings:sound` | Aceita (17/dez/2026) — decisão do mantenedor: "Painéis próprios" |
+| ADR-022 | Acessibilidade da Dock: provedor UI Automation próprio (interfaces cruas do `windows`) e modo de foco por teclado com `RegisterHotKey` | Aceita (17/dez/2026) — decisão do mantenedor: "Teclado + acessível" |
 
 ## Como registrar um ADR
 
@@ -430,3 +431,61 @@ Regras:
 
 - **Validação:** teste de layout do slot `SetDefaultEndpoint`; enumeração real só leitura nesta máquina (17/dez/2026): 7 saídas com nomes e o padrão marcado, `IPolicyConfig` criado, 2 layouts com nomes distintos ("ABNT" e "ABNT2"), sem adaptador Wi-Fi, rádio Bluetooth presente; testes unitários do modelo, posição e recuo; PNGs dos painéis nos dois temas. NÃO PROVADO: a troca real de saída (não executada para não mexer no dispositivo do mantenedor), `WlanConnect`, ligar/desligar rádios, lista de Wi-Fi negada.
 - **Revisitar quando:** a Microsoft documentar uma API para trocar a saída padrão, uma build quebrar `IPolicyConfig`, ou o painel precisar de mais de um adaptador Wi-Fi.
+
+## ADR-022 — Acessibilidade da Dock: provedor UI Automation próprio e modo de foco por teclado
+
+- **Status:** Aceita pelo mantenedor em 17/dez/2026 (escolha "Teclado + acessível" na lista de paridade com a Dock do macOS).
+- **Data:** 17/dez/2026
+- **Decisores:** mantenedor (aprova); agente a11y (Opus) redigiu
+- **Requisitos afetados:** RNF-011 (acessibilidade), RF-036 (novo, PRD), RF-002, RF-011; ADR-016 (a Dock é uma janela layered desenhada na CPU)
+- **PoCs relacionadas:** nenhuma
+- **Contexto:**
+  - Pelo ADR-016, a Dock é uma única janela layered (`WS_EX_LAYERED | WS_EX_NOACTIVATE`) desenhada com tiny-skia. Ela não tem controles do sistema, não responde a `WM_GETOBJECT` e não recebe teclado, então o Narrador não enxerga nada nela e não há como usá-la sem mouse.
+  - O mantenedor aprovou "Teclado + acessível" (17/dez/2026): navegar pela Dock pelo teclado e leitores de tela lendo os ícones.
+  - O RNF-011 e a seção 12 do DESIGN previam o AccessKit do Slint, mas o AccessKit do Slint cobre só as janelas do Slint (Control Center), não a janela layered da Dock.
+  - O `windows` (windows-rs) já é dependência e a feature `Win32_UI_Accessibility` já está ligada. Ela traz `IRawElementProviderSimple`, `IRawElementProviderFragment`, `IRawElementProviderFragmentRoot`, `IInvokeProvider`, `UiaReturnRawElementProvider`, `UiaHostProviderFromHwnd` e os `UiaRaise*Event`, todos documentados.
+  - O `cargo tree -i accesskit` (17/dez/2026) mostra que `accesskit 0.25` e `accesskit_windows 0.35` já entram no binário pelo Slint (`i-slint-backend-winit` → `accesskit_winit`).
+- **Decisão:**
+  1. **Provedor UIA próprio** em `platform/windows/uia/`, com as interfaces cruas do `windows`, sem crate nova. A raiz é um fragment root com papel `ToolBar`, nome "WinMcDock" e host `UiaHostProviderFromHwnd(hwnd)`. Cada item é um fragmento filho. Apps, Iniciar, Pesquisar, controles do sistema, Lixeira e "Mostrar área de trabalho" são `Button` com o padrão Invoke. O relógio é `ListItem`, sem Invoke. Divisórias ficam fora da árvore. O nome é o do app, ou o do controle com o valor ("Volume: 62%", "Relógio 10:31"). Os estados executando, fixado e em primeiro plano vão em `ItemStatus`. O retângulo vem em coordenadas de tela, do slot em repouso (o mesmo do hit-test). O `RuntimeId` é estável por item (hash do `AppId` ou do tipo), não pelo índice.
+  2. O modelo puro (nomes, papéis, estados, ordem, foco do teclado e diferença entre árvores) mora em `core/a11y/` e é testado sem Windows. O provedor só lê um snapshot (`Mutex`) publicado pela thread de UI, porque o UIA chama o provedor nas threads dele (`ProviderOptions_ServerSideProvider` sem `UseComThreading`). `Invoke` e `SetFocus` só postam a ação para a thread de UI (`slint::invoke_from_event_loop`). Nada bloqueia a UI e nenhum `RefCell` da UI é tocado fora dela.
+  3. **Eventos:** `UiaRaiseStructureChangedEvent(ChildrenInvalidated)` quando a lista de itens muda; mudança de `Name` quando só o valor muda (relógio, volume); `UIA_AutomationFocusChangedEventId` quando o foco do teclado anda. Todos só com `UiaClientsAreListening()`. A janela responde a `WM_GETOBJECT` só para `UiaRootObjectId` e só na Dock principal; as cópias de outros monitores (multi_dock) não são expostas nesta versão.
+  4. **Atalho global** por `RegisterHotKey` (documentado; não é hook), padrão **Win+Shift+D**, configurável na página Geral ("Atalho para focar a Dock": desligado, Win+Shift+D, Ctrl+Alt+D, Ctrl+F3). Win+Alt+D foi descartado porque o Windows 11 já o usa para mostrar e ocultar data e hora (lista de atalhos da Microsoft, consultada em 17/dez/2026). Uma falha de registro (atalho já usado por outro app) é registrada no log e a Dock segue sem ele.
+  5. **Modo de foco:** o atalho guarda a janela em primeiro plano, chama `SetForegroundWindow` na Dock (permitido: o processo acabou de receber a entrada) e registra, **só enquanto o modo dura**, as teclas ←, →, Home, End, Enter, Espaço, Esc, Shift+F10 e a tecla Menu como atalhos da própria janela. Assim todas chegam como `WM_HOTKEY`, sem hook e sem tratar `WM_KEYDOWN`. ←/→ movem o anel de foco, Home/End vão às pontas, Enter/Espaço ativam, Shift+F10/Menu abrem o menu de contexto, Esc sai e devolve o primeiro plano à janela anterior. Ativar um item, abrir o menu, clicar na Dock, outra janela ganhar o primeiro plano ou 30 s sem tecla encerram o modo e desfazem os registros temporários. Nesses casos o primeiro plano não é devolvido, para não brigar com o app aberto nem com o menu.
+  6. **Anel de foco:** o que já existe no pintor (`keyboard_focus`, tokens `focus_ring_width`/`focus_ring_gap`, cor `focus_ring`). Quando o accent não chega a 3:1 sobre o material, o anel usa o contorno de contraste da pílula (`accent_outline`). Aparece só no modo de teclado e nunca por uso do mouse. Não tem transição, então a redução de movimento é respeitada por construção.
+  7. **Alto contraste:** com `SPI_GETHIGHCONTRAST` ligado, os tokens da Dock trocam texto, glifos, anel de foco e cápsula por cores do sistema (`GetSysColor`: `COLOR_WINDOW`, `COLOR_WINDOWTEXT`, `COLOR_HIGHLIGHT`), opacas. O valor é relido a cada `WM_SETTINGCHANGE`.
+- **Alternativas consideradas:**
+
+| Alternativa | Vantagens | Desvantagens | Motivo da rejeição |
+|---|---|---|---|
+| Provedor UIA cru (`windows`) | Sem crate nova; controle total de papéis, nomes e eventos; segue a documentação da Microsoft | ~500 linhas de COM com `unsafe` em `platform/windows/` | (escolhida) |
+| `accesskit_windows` direto | Já está no binário pelo Slint (custo extra perto de zero); árvore declarativa | Versão presa à do Slint (o `accesskit_windows` muda de API a cada minor e teria de casar com `i-slint-backend-winit`); é uma dependência direta nova, que pede ADR de qualquer forma; o adapter quer controlar o foco da janela, o que não combina com uma janela `NOACTIVATE` | Acoplamento de versão com o Slint e ganho pequeno numa árvore de um nível |
+| `IAccessible` (MSAA) | API antiga e simples | Legada; o Narrador a vê pela ponte MSAA→UIA, com papéis e eventos mais pobres | UIA é a API atual |
+| Hook de teclado (`WH_KEYBOARD_LL`) para a navegação | Pega qualquer tecla sem foco | Hook global, proibido pelo `CLAUDE.md` | Proibido |
+| Tratar `WM_KEYDOWN` na janela da Dock | Caminho clássico | Exige foco real (`SetForegroundWindow` pode ser recusado) e um braço de perda de foco na janela de outro agente | `RegisterHotKey` temporário funciona mesmo sem o primeiro plano e mexe menos na janela |
+
+- **Consequências:**
+  - O Narrador e outros clientes UIA leem a Dock principal. O custo parado é zero: sem timer, o snapshot só é republicado quando itens, valores, foco ou posição mudam, e os eventos só saem com cliente ouvindo.
+  - Durante o modo de foco, as setas, Enter, Espaço e Esc pertencem à Dock no sistema inteiro, mesmo que o `SetForegroundWindow` seja recusado. Saídas automáticas (troca de primeiro plano, inatividade de 30 s) limitam o efeito.
+  - Feature nova do crate `windows`: nenhuma. `Win32_UI_Accessibility`, `Win32_UI_Input_KeyboardAndMouse` e `Win32_System_Com` já estavam ligadas.
+- **Riscos:**
+
+| Risco | Impacto | Mitigação |
+|---|---|---|
+| Atalho escolhido já registrado por outro app | O modo de foco não abre pelo teclado | Log de aviso; quatro opções na página Geral, mais "desligado" |
+| `SetForegroundWindow` recusado | O leitor de tela não recebe o foco, mas as teclas funcionam | Modo segue por `WM_HOTKEY`; sai na troca de primeiro plano ou em 30 s |
+| Teclas temporárias presas (o modo não saiu) | Setas e Enter "somem" nos outros apps | Saída por Esc, troca de primeiro plano, clique, ativação, inatividade, desligar o atalho e no encerramento |
+| Chamadas UIA em threads do UIA | Corrida com a thread de UI | Snapshot imutável atrás de `Mutex`; ações só por mensagem à thread de UI |
+| Cópias da Dock em outros monitores sem UIA | Leitor de tela não as lê | Limite desta versão; a principal tem os mesmos itens |
+
+- **Validação:** ver a tabela; NÃO PROVADO é o que não foi executado nesta máquina.
+
+| Prova | Tipo | Resultado |
+|---|---|---|
+| Árvore pura (nomes, papéis, estados, ordem, chaves) e modelo de foco | teste unitário (`core/a11y`, `shell/keyboard`) | passou (17/dez/2026) |
+| Árvore UIA e Invoke numa instância isolada | cliente `UIAutomationClient` (PowerShell), 17/dez/2026 | Raiz ToolBar "WinMcDock" com 16 filhos na ordem da Dock, nomes ("Volume: 100%", "Relógio 15:01, 17/12/2026"), `ItemStatus` ("Aberto, em primeiro plano"), retângulos em tela e `FromPoint` corretos; Invoke em "Configurações da Dock" abriu o Control Center (log) |
+| Modo de foco por `WM_HOTKEY` postado | mesmo cliente | `SetForegroundWindow` aceito; o elemento com foco do sistema (`FocusedElement`) foi o item da Dock e seguiu a seta →; Esc saiu do modo; a devolução do primeiro plano não foi medida (só a ausência do aviso "foreground not restored" no log) |
+| Evento `AutomationFocusChanged` | mesmo cliente | NÃO PROVADO: o cliente gerenciado do .NET não recebeu o evento (limite suspeito do cliente, não confirmado) |
+| Fala do Narrador | teste com leitor de tela | NÃO PROVADO |
+| Registro do atalho padrão, atalho real (tecla física), Enter/Espaço/Home/Menu, âncora do menu após a revelação, retenção da ocultação automática, troca do atalho pelo Control Center, eventos de estrutura e de nome, alto contraste na tela | teste manual | NÃO PROVADO até o mantenedor testar; paleta de alto contraste coberta só por teste unitário |
+
+- **Revisitar quando:** o Slint expuser um caminho de AccessKit para janelas que não são do Slint, as cópias multi-monitor precisarem de UIA, ou o mantenedor pedir um atalho gravável (qualquer combinação) no lugar da lista.

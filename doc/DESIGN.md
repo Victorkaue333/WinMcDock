@@ -125,7 +125,7 @@ Um único container, da esquerda para a direita:
    ancoram no lugar da barra nativa); roda sobre o volume ajusta o volume. Botão direito: Dispositivos de saída, Mixer
    de volume, Bluetooth, Configurações de som, Rede e Internet (páginas do Configurações). A seta abre o painel de
    ícones ocultos do próprio Windows (Win+B, Enter) em todos os modos, reposicionado centrado acima da seta da Dock;
-   no modo "barra principal" a barra nativa é mostrada sem ativar enquanto o painel está aberto e volta a ser oculta. Os ícones de terceiros não são listados (PoC-14). O relógio fica fora da cápsula, à direita
+   no modo "barra principal" a barra nativa é mostrada sem ativar só do Win+B até o painel receber o foco (cerca de 100 ms) e volta a ser oculta. Os ícones de terceiros não são listados (PoC-14). O relógio fica fora da cápsula, à direita
 9. Relógio e data
 10. Divisor vertical discreto + botão **Mostrar área de trabalho** (RF-025): estreito, sem ícone de app; realce de
    hover e tooltip "Mostrar área de trabalho"; nome acessível e acionável por teclado; some, junto com o divisor,
@@ -227,6 +227,7 @@ controlável com blur real é **a validar na PoC-04** (ADR-008).
 | Duração das animações | `motion.duration` | 150–250 ms | 200 ms |
 | Raio de influência da magnificação | `magnification.radius` | — | sem valor de trabalho (a definir) |
 | Fonte do tooltip | `tooltip.font.size` | 12–13 DIP | 12 DIP |
+| Distância do tooltip e da prévia | `tooltip.gap` (`TOOLTIP_GAP`) | — | 10 DIP acima do ícone ampliado (tooltip) e do topo da cápsula ou do ícone ampliado (janela da prévia); um token só, para as duas ficarem à mesma distância |
 | Fonte do relógio e da data | `clock.font.size` | 11–13 DIP | 12 DIP |
 | Família tipográfica | `font.family` | — | seção 11 |
 
@@ -272,7 +273,7 @@ ADR-008 em [`DECISIONS.md`](DECISIONS.md). API não documentada nunca é caminho
 | Attention | destaque discreto e não repetitivo | só se existir fonte real (RF-018 é Pesquisa); nada simulado |
 | Launching | animação de lançamento (bounce discreto) até a janela aparecer | tem teto de tempo; impede abertura duplicada |
 | Loading | ícone provisório (fallback) ou esqueleto discreto | troca pelo ícone real sem salto de layout |
-| Hidden | Dock fora da área visível (auto-hide) | reaparece ao aproximar o cursor da borda (RF-013) |
+| Hidden | Dock fora da área visível (auto-hide); sobra uma faixa invisível de 2 px na borda de baixo, na largura da Dock | reaparece quando o cursor encosta na borda (RF-013); fica visível enquanto um menu, painel, prévia, arraste ou abertura de app estiver ativo |
 
 ## 7. Ícones
 
@@ -330,11 +331,12 @@ Todas orientadas a **tempo** (não a frame), compatíveis com 60/120/144 Hz, sem
 | Dynamic Magnification | seção 8 |
 | Hover transitions | duração em `motion.duration` |
 | Launch bounce | discreto; com teto de tempo |
-| Tooltip transitions | entrada/saída curta; atraso antes de aparecer |
-| Drag and drop | abertura de espaço entre vizinhos; soltura com acomodação |
-| Auto-hide | deslizar/esmaecer; reversível a qualquer momento |
-| Context menu | entrada rápida e simples |
+| Tooltip transitions | entrada/saída curta; atraso antes de aparecer; o nome continua visível durante a espera da prévia e só some quando a prévia daquele app aparece (sobre outro item, com a prévia ainda saindo, o nome do novo item aparece) |
+| Drag and drop | abertura de espaço entre vizinhos; soltura com acomodação; arquivos sobre o ícone de um app destacam o ícone (como sobre a Lixeira) e abrem com ele ao soltar |
+| Auto-hide | desliza para baixo até sair da tela em 280 ms (`ease_out_cubic`; volta parcial leva a parte proporcional), espera de 500 ms para esconder e 200 ms para mostrar (configuráveis, 0–3000 e 0–1000 ms); reversível a qualquer momento; movimento reduzido: troca instantânea (RF-013) |
+| Context menu | entrada rápida e simples; menu nativo do Windows. App: janelas abertas pelo título · Abrir/Nova janela, Mostrar janela, Minimizar · Manter na Dock (ou Remover/Mover), Abrir ao iniciar (marcável), Mostrar no Explorer · Sair (e, com Shift, Forçar saída… com confirmação) · Opções da Dock… (RF-008) |
 | Entrada e saída de aplicativos | crescimento/encolhimento do slot; largura anima suavemente |
+| Minimizar no ícone | efeito "Escala" (`windows.minimize_effect`): a miniatura ao vivo da janela vai do retângulo dela até o ícone em 250 ms (`ease_in_out_cubic`), com fade nos últimos 20 %; ao restaurar, o caminho inverso sem fade, e a janela volta sob a miniatura, que sai 50 ms depois. Só para ações da Dock (PoC-22); movimento reduzido ou "Nenhum": troca instantânea (RF-005) |
 | Transições de tema | cross-fade do tint, sem piscar |
 
 - Fora de animação ativa, **nenhum timer de alta frequência** e nenhum redesenho contínuo.
@@ -372,13 +374,13 @@ Todas orientadas a **tempo** (não a frame), compatíveis com 60/120/144 Hz, sem
 | Tema | Regra |
 |---|---|
 | Contraste | texto e ícones de controle com contraste suficiente sobre qualquer wallpaper, no material de vidro e no fallback (meta: AA; verificar em wallpapers claros e escuros) |
-| Teclado | toda ação alcançável sem mouse; ordem de foco segue a anatomia (seção 3) |
-| Foco | anel de foco sempre visível, nunca removido |
+| Teclado | toda ação alcançável sem mouse; ordem de foco segue a anatomia (seção 3). Dock: atalho global (padrão Win+Shift+D) abre o modo de foco; ←/→ Home/End andam, Enter/Espaço ativam, Shift+F10/Menu abrem o menu, Esc sai (RF-036, ADR-022) |
+| Foco | anel de foco sempre visível, nunca removido. Na Dock: tokens `focus_ring_width`/`focus_ring_gap` e cor `focus.ring` (o accent; quando ele fica abaixo de 3:1 sobre o material, o mesmo contorno de contraste da pílula do app em foco, `accent_outline`), só no modo de teclado, nunca por uso do mouse; sem transição, então a redução de movimento vale por construção |
 | Áreas de toque | alvo mínimo confortável também para toque; hit-area estável (seção 8) |
 | Escala | respeitar escala de texto e DPI do sistema (100–300%) |
-| Alto contraste | modo do sistema sobrepõe tema e material: cores do sistema, sem transparência |
+| Alto contraste | modo do sistema sobrepõe tema e material: cores do sistema, sem transparência. Na Dock: cápsula `COLOR_WINDOW`, texto, glifos, bordas e divisórias `COLOR_WINDOWTEXT`, anel de foco e destaque `COLOR_HIGHLIGHT`, sem sombra nem véus (ADR-022) |
 | Redução de movimento | seção 9 |
-| Leitores de tela | nome acessível por item, estado (executando, ativo) anunciado; via UI Automation (Windows) e AT-SPI (Linux) — **a validar** (AccessKit do Slint; PoC) |
+| Leitores de tela | nome acessível por item, estado (executando, ativo) anunciado. Dock: provedor UI Automation próprio (ADR-022); Control Center: AccessKit do Slint; Linux: AT-SPI — **a validar** |
 
 ## 13. Identidade da marca
 
@@ -449,7 +451,7 @@ Comportamento:
 - Layout e Animações: tamanho dos ícones, altura da barra (ícone + 2 × folga de 2–16 DIP, via `layout.dock_height`; a folga é o que fica guardado, então a barra acompanha o ícone), espaçamento e margem inferior (ícone 24–64, espaçamento 2–16, margem 0–24 DIP; as faixas ficam em `Layout::*` de `config/schema/layout.rs`), "Movimento" (cartões Nenhum / Crescer / Lente: Crescer amplia só o ícone sob o cursor sem mover os vizinhos; Lente é a magnificação com vizinhos), escala máxima (desabilitada em Nenhum), "Ao abrir um app" (Nenhuma / Pulo / Pulso / Tremor: repete enquanto o app abre e para, no fim do ciclo, quando surge uma janela nova do app ou após 8 s; movimento reduzido desliga) e reduzir movimento valem na hora na Dock. A borda é só a inferior (sem linha própria na página; o monitor fica na página Monitores). Com a barra principal ligada, a margem também define a faixa reservada. A animação ao abrir vale para app aberto pela Dock e cresce com o tamanho do ícone.
 - Monitores: lista os monitores conectados (nome do Windows quando há, resolução, escala, principal) e "Mostrar a Dock em" (`monitors.target`): todos os monitores (padrão; uma cópia da Dock em cada monitor além do principal, com os mesmos itens, relógio e controles, hover e magnificação próprios, clique, menu e roda de volume iguais aos da principal), o monitor principal ou um monitor da lista. Aplicado na hora e segue `WM_DISPLAYCHANGE`; monitor escolhido desconectado volta ao principal sem perder a escolha. Com a barra principal ligada, a Dock principal fica no principal (aviso na página e o motivo em cada monitor bloqueado; "Todos os monitores" continua disponível); cada cópia reserva a sua própria faixa como AppBar no seu monitor, e janelas maximizadas param acima dela em todos. Seguir o cursor ficou de fora (exigiria polling ou hook global).
 - Desempenho: números do próprio processo (memória em uso e privada, CPU dos últimos 3 s em relação ao computador todo, "Medindo…" até a segunda amostra, linhas de execução e identificadores), lidos a cada 1 s só enquanto a página está visível; sem timer fora dela (ADR-007). "Modo economia" só combina ajustes que já existem (magnificação desligada + reduzir movimento ligado).
-- Janelas (`config.windows`): clique no app aberto minimiza (como a barra do Windows; desligado, só traz para a frente), apps abertos não fixados com separador opcional antes deles (desligado por padrão), indicador ponto/linha/desligado, prévia das janelas ao passar o mouse com tempo Rápida 250 / Normal 400 / Calma 700 ms (valor fora dos três aparece como Normal; RF-019; desabilitada enquanto a capacidade "Miniaturas de janelas" estiver indisponível), "Roda sobre um app" (padrão ligado: a roda sobre um app com várias janelas traz a próxima/anterior para a frente; desligado, nada), grupo "No fim da Dock" (apps abertos não fixados com separador e a engrenagem que abre o Control Center, `system_items.settings`, padrão ligada). Lixeira e Visão de Tarefas ficam só em Itens da Dock.
+- Janelas (`config.windows`): clique no app aberto minimiza (como a barra do Windows; desligado, só traz para a frente), apps abertos não fixados com separador opcional antes deles (desligado por padrão), indicador ponto/linha/desligado, prévia das janelas ao passar o mouse com tempo Rápida 250 / Normal 400 / Calma 700 ms (valor fora dos três aparece como Normal; RF-019; desabilitada enquanto a capacidade "Miniaturas de janelas" estiver indisponível), "Roda sobre um app" (padrão ligado: a roda sobre um app com várias janelas traz a próxima/anterior para a frente; desligado, nada), grupo "No fim da Dock" (apps abertos não fixados com separador e a engrenagem que abre o Control Center, `system_items.settings`, padrão ligada). Grupo "Minimizar": "Efeito ao minimizar" Nenhum/Escala (padrão Escala) e "Janelas minimizadas na Dock" (padrão desligado; cada janela minimizada vira um item antes da Lixeira, depois de um divisor, com a miniatura ao vivo a 8 % da borda do slot sobre o ícone do app, que fica como reserva; o clique restaura). Lixeira e Visão de Tarefas ficam só em Itens da Dock.
 - O motivo de cada recurso limitado ou indisponível (página Sistema) aparece traduzido; o texto técnico em inglês fica só no log.
 - Idioma "Sistema" segue o idioma de exibição do Windows (en se for inglês; senão pt-BR) e volta a ele ao vivo.
 - Geral: "Iniciar com o sistema" grava o valor `Run` do usuário (sem administrador); botões abrem a pasta de configurações e a pasta de registros no Explorer. "Restaurar padrões" pede confirmação e só desliga o início com o Windows se o usuário ligar "Também desligar…" antes (linha visível só com o início ligado); os apps fixados ficam.

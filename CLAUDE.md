@@ -143,7 +143,7 @@ Dependência nova, serviço novo ou troca de versão maior exige **ADR em [`doc/
 
 ## 14. Registro de decisões
 
-Todas as decisões arquiteturais e de stack vivem em [`doc/DECISIONS.md`](doc/DECISIONS.md) (ADR-001..021; formato em `doc/templates/TEMPLATE-adr.md`). ADR em Proposta ou Pendente **não** autoriza implementar o que ela descreve. Decisão fixa só muda por novo ADR com aval do mantenedor.
+Todas as decisões arquiteturais e de stack vivem em [`doc/DECISIONS.md`](doc/DECISIONS.md) (ADR-001..022; formato em `doc/templates/TEMPLATE-adr.md`). ADR em Proposta ou Pendente **não** autoriza implementar o que ela descreve. Decisão fixa só muda por novo ADR com aval do mantenedor.
 
 ## 15. Orquestração de agentes
 
