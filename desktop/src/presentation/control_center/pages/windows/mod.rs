@@ -3,9 +3,10 @@
 
 use super::super::mapping::{idx, pick};
 use super::super::ui::Settings;
-use crate::config::{Config, IndicatorStyle};
+use crate::config::{Config, IndicatorStyle, MinimizeEffect};
 
 const INDICATOR_STYLES: [IndicatorStyle; 2] = [IndicatorStyle::Dot, IndicatorStyle::Line];
+const MINIMIZE_EFFECTS: [MinimizeEffect; 2] = [MinimizeEffect::None, MinimizeEffect::Scale];
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct WindowsPage {
@@ -20,6 +21,9 @@ pub struct WindowsPage {
     pub preview_delay: f32,
     pub wheel_cycle: bool,
     pub show_settings_button: bool,
+    /// 0 Nenhum, 1 Escala.
+    pub minimize_effect: i32,
+    pub minimized_section: bool,
 }
 
 impl WindowsPage {
@@ -34,6 +38,8 @@ impl WindowsPage {
             preview_delay: c.windows.preview_delay_ms as f32,
             wheel_cycle: c.windows.wheel_cycles_windows,
             show_settings_button: c.system_items.settings,
+            minimize_effect: idx(&MINIMIZE_EFFECTS, c.windows.minimize_effect),
+            minimized_section: c.windows.minimized_section,
         }
     }
 
@@ -48,6 +54,12 @@ impl WindowsPage {
         c.windows.preview_delay_ms = self.preview_delay.round() as u32;
         c.windows.wheel_cycles_windows = self.wheel_cycle;
         c.system_items.settings = self.show_settings_button;
+        c.windows.minimize_effect = pick(
+            &MINIMIZE_EFFECTS,
+            self.minimize_effect,
+            c.windows.minimize_effect,
+        );
+        c.windows.minimized_section = self.minimized_section;
     }
 
     pub(crate) fn read(s: &Settings) -> Self {
@@ -61,6 +73,8 @@ impl WindowsPage {
             preview_delay: s.get_preview_delay(),
             wheel_cycle: s.get_wheel_cycle(),
             show_settings_button: s.get_show_settings_button(),
+            minimize_effect: s.get_minimize_effect(),
+            minimized_section: s.get_minimized_section(),
         }
     }
 
@@ -74,6 +88,8 @@ impl WindowsPage {
         s.set_preview_delay(self.preview_delay);
         s.set_wheel_cycle(self.wheel_cycle);
         s.set_show_settings_button(self.show_settings_button);
+        s.set_minimize_effect(self.minimize_effect);
+        s.set_minimized_section(self.minimized_section);
     }
 }
 
@@ -93,8 +109,11 @@ mod tests {
         c.windows.preview_delay_ms = 650;
         c.indicators.style = IndicatorStyle::Line;
         c.system_items.task_view = true;
+        c.windows.minimize_effect = MinimizeEffect::None;
+        c.windows.minimized_section = true;
         let s = UiState::from_config(&c);
         assert_eq!(s.windows.indicator_style, 1);
+        assert_eq!(s.windows.minimize_effect, 0);
         let out = s.apply(&base);
         assert_eq!(out.windows, c.windows);
         assert_eq!(out.indicators, c.indicators);

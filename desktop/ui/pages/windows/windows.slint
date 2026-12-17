@@ -19,6 +19,10 @@ export component WindowsPage inherits VerticalLayout {
     changed delay-mode => {
         delay.selected = self.delay-mode;
     }
+    changed minimize-mode => {
+        effect.selected = self.minimize-mode;
+    }
+    private property <int> minimize-mode: Settings.minimize-effect;
     spacing: Tokens.space-5;
     PageHeader {
         title: @tr("Janelas");
@@ -108,6 +112,38 @@ export component WindowsPage inherits VerticalLayout {
                 enabled: !root.previews-unavailable && Settings.previews-enabled;
                 selected-changed(i) => {
                     Settings.preview-delay = i == 0 ? 250 : i == 2 ? 700 : 400;
+                    Settings.changed();
+                }
+            }
+        }
+    }
+
+    SettingsGroup {
+        title: @tr("Minimizar");
+        SettingsRow {
+            first: true;
+            icon: "\u{E921}";
+            title: @tr("Efeito ao minimizar");
+            description: @tr("Ao minimizar ou restaurar pela Dock, a janela encolhe até o ícone e volta dele. Segue a opção de reduzir movimento.");
+            effect := SegmentedControl {
+                label: @tr("Efeito ao minimizar");
+                options: [@tr("Nenhum"), @tr("Escala")];
+                selected: root.minimize-mode;
+                selected-changed(i) => {
+                    Settings.minimize-effect = i;
+                    Settings.changed();
+                }
+            }
+        }
+
+        SettingsRow {
+            icon: "\u{E8A0}";
+            title: @tr("Janelas minimizadas na Dock");
+            description: @tr("Cada janela minimizada aparece como miniatura antes da Lixeira. Clique para restaurar.");
+            Toggle {
+                label: @tr("Janelas minimizadas na Dock");
+                checked <=> Settings.minimized-section;
+                toggled => {
                     Settings.changed();
                 }
             }

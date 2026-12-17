@@ -72,6 +72,13 @@ pub enum DockItem {
     Clock,
     /// Show/hide the desktop, after the clock behind its own divider (RF-025).
     ShowDesktop,
+    /// Minimized window in the section before the Lixeira (`windows.minimized_section`).
+    /// `name` is the app's display name, never the window title (this type derives Debug).
+    Minimized {
+        window: WindowId,
+        app_id: AppId,
+        name: String,
+    },
 }
 
 /// Last known master volume.
@@ -104,6 +111,8 @@ pub struct DockState {
     unpinned_divider: bool,
     /// Janelas page: gear item after the Lixeira.
     settings_button: bool,
+    /// Janelas page: minimized windows get their own items before the Lixeira.
+    minimized_section: bool,
 }
 
 impl DockState {
@@ -147,6 +156,11 @@ impl DockState {
     ) -> bool {
         let next = [start, search, task_view, trash, tray_overflow];
         std::mem::replace(&mut self.system_items, next) != next
+    }
+
+    /// Minimized-windows section (`windows.minimized_section`). Returns true if it changed.
+    pub fn set_minimized_section(&mut self, on: bool) -> bool {
+        std::mem::replace(&mut self.minimized_section, on) != on
     }
 
     /// Gear item that opens the Control Center. Returns true if it changed.
@@ -395,6 +409,29 @@ impl DockState {
                 seen.push(owner);
                 let item = self.app_item(&w.app_id, w.app_id.fallback_name(), false);
                 items.push(DockItem::App(item));
+            }
+        }
+        if self.minimized_section {
+            let minimized: Vec<DockItem> = self
+                .windows
+                .iter()
+                .filter(|w| w.is_minimized)
+                .map(|w| {
+                    let owner = self.owner_of(w);
+                    let name = match self.pinned.iter().find(|p| &p.app_id == owner) {
+                        Some(p) => p.display_name.clone(),
+                        None => owner.fallback_name().to_owned(),
+                    };
+                    DockItem::Minimized {
+                        window: w.id,
+                        app_id: owner.clone(),
+                        name,
+                    }
+                })
+                .collect();
+            if !minimized.is_empty() {
+                items.push(DockItem::Divider);
+                items.extend(minimized);
             }
         }
         if let (true, Some(full)) = (trash, self.recycle_bin) {
@@ -1084,5 +1121,56 @@ mod tests {
             })
         );
         assert!(!s.apply(&PlatformEvent::ClockTick));
+    }
+
+    #[test]
+    fn minimized_section_lists_minimized_windows_before_the_lixeira() {
+        let mut s = state(&["edge"]);
+        s.apply(&PlatformEvent::RecycleBinChanged { full: false });
+        let mut a = window(1, "edge");
+        a.is_minimized = true;
+        let b = window(2, "code");
+        s.apply(&PlatformEvent::WindowCreated(a.clone()));
+        s.apply(&PlatformEvent::WindowCreated(b.clone()));
+        let minimized = |s: &DockState| {
+            s.items()
+                .into_iter()
+                .filter(|i| matches!(i, DockItem::Minimized { .. }))
+                .count()
+        };
+        // Off by default: nothing new.
+        assert_eq!(minimized(&s), 0);
+        assert!(s.set_minimized_section(true));
+        assert!(!s.set_minimized_section(true));
+        let items = s.items();
+        let at = items
+            .iter()
+            .position(|i| matches!(i, DockItem::Minimized { .. }))
+            .unwrap();
+        assert_eq!(
+            items[at],
+            DockItem::Minimized {
+                window: WindowId(1),
+                app_id: app("edge"),
+                name: "EDGE".into()
+            }
+        );
+        assert_eq!(items[at - 1], DockItem::Divider);
+        assert!(matches!(items[at + 1], DockItem::RecycleBin { .. }));
+        // Live: restore one, minimize the other.
+        a.is_minimized = false;
+        s.apply(&PlatformEvent::WindowChanged(a));
+        assert_eq!(minimized(&s), 0);
+        assert!(
+            !s.items()
+                .windows(2)
+                .any(|w| w[0] == DockItem::Divider && matches!(w[1], DockItem::RecycleBin { .. }))
+        );
+        let mut b2 = b;
+        b2.is_minimized = true;
+        s.apply(&PlatformEvent::WindowChanged(b2));
+        assert_eq!(minimized(&s), 1);
+        s.apply(&PlatformEvent::WindowDestroyed(WindowId(2)));
+        assert_eq!(minimized(&s), 0);
     }
 }

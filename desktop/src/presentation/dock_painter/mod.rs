@@ -344,6 +344,9 @@ impl Ctx<'_> {
             }
             DockItem::Clock => self.clock(&sl, hovered, pressed),
             DockItem::ShowDesktop => self.show_desktop(&sl, hovered, pressed),
+            DockItem::Minimized { app_id, .. } => {
+                self.app(&sl, app_id, hovered, pressed, grown, opacity)
+            }
         }
         if scene.keyboard_focus == Some(i) {
             self.focus_ring(i, &sl);
@@ -952,6 +955,39 @@ fn resample(src: &Pixmap, w: u32, h: u32, quality: FilterQuality) -> Option<Pixm
     );
     dst.draw_pixmap(0, 0, src.as_ref(), &pp, tf, None);
     Some(dst)
+}
+
+/// Rest box of every item, `[left, top, right, bottom]` in frame px: the slot the hit-test
+/// uses, without magnification. Icon items are their square; the others span the capsule.
+/// For UI Automation bounding rectangles (ADR-022).
+pub fn item_rects(scene: &DockScene) -> Vec<[f32; 4]> {
+    let mut f = FrameLayout::default();
+    f.compute(scene);
+    let (cap, m) = (f.capsule, f.tokens().metrics);
+    let row_top = f.row_center_y - m.icon_size / 2.0;
+    f.slots
+        .iter()
+        .zip(&scene.items)
+        .map(|(sl, it)| {
+            let (t, b) = if is_magnifiable(it) {
+                (row_top, row_top + sl.base)
+            } else {
+                (cap.t, cap.b)
+            };
+            [sl.rest_x, t, sl.rest_x + sl.rest_size, b]
+        })
+        .collect()
+}
+
+/// Drawn box of every item with magnification, `[left, top, right, bottom]` in frame px
+/// (the minimized section's live thumbnails follow it).
+pub fn item_boxes(scene: &DockScene) -> Vec<[f32; 4]> {
+    let mut f = FrameLayout::default();
+    f.compute(scene);
+    f.slots
+        .iter()
+        .map(|sl| [sl.x, sl.y_top, sl.x + sl.size, sl.y_top + sl.size])
+        .collect()
 }
 
 #[cfg(test)]

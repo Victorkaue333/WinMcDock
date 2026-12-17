@@ -6,10 +6,17 @@
 use std::ffi::c_void;
 
 use tracing::debug;
+use windows::Win32::Foundation::RECT;
 use windows::Win32::Foundation::{
     CloseHandle, GetLastError, HWND, LPARAM, PROPERTYKEY, RPC_E_CHANGED_MODE, WPARAM,
 };
-use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
+use windows::Win32::Graphics::Dwm::{
+    DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS, DWMWA_TRANSITIONS_FORCEDISABLED,
+    DwmGetWindowAttribute, DwmSetWindowAttribute,
+};
+use windows::Win32::Graphics::Gdi::{
+    GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromRect,
+};
 use windows::Win32::System::Com::StructuredStorage::{PropVariantClear, PropVariantToStringAlloc};
 use windows::Win32::System::Com::{
     COINIT_APARTMENTTHREADED, CoInitializeEx, CoTaskMemFree, CoUninitialize,
@@ -21,16 +28,16 @@ use windows::Win32::System::Threading::{
 use windows::Win32::UI::Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow};
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GA_ROOTOWNER, GW_OWNER, GWL_EXSTYLE, GWL_STYLE, GetAncestor, GetForegroundWindow,
-    GetWindow, GetWindowLongPtrW, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId,
-    IsIconic, IsWindow, IsWindowVisible, PostMessageW, SC_MINIMIZE, SW_RESTORE,
-    SetForegroundWindow, ShowWindowAsync, WM_CLOSE, WM_SYSCOMMAND, WS_CHILD, WS_EX_APPWINDOW,
-    WS_EX_TOOLWINDOW,
+    GetWindow, GetWindowLongPtrW, GetWindowPlacement, GetWindowTextLengthW, GetWindowTextW,
+    GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible, PostMessageW, SC_MINIMIZE,
+    SW_RESTORE, SetForegroundWindow, ShowWindowAsync, WINDOWPLACEMENT, WM_CLOSE, WM_SYSCOMMAND,
+    WPF_RESTORETOMAXIMIZED, WS_CHILD, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
 };
 use windows::core::{BOOL, GUID, PWSTR};
 
 use super::WindowsPlatform;
 use crate::core::{AppId, WindowId, WindowInfo};
-use crate::platform::{PlatformError, PlatformResult, WindowManager};
+use crate::platform::{PhysicalRect, PlatformError, PlatformResult, WindowManager};
 
 // Defined here to avoid the `Win32_Storage_EnhancedStorage` feature for one constant (propkey.h).
 pub(super) const PKEY_APP_USER_MODEL_ID: PROPERTYKEY = PROPERTYKEY {
@@ -299,6 +306,89 @@ pub fn foreground_among(candidates: &[WindowId]) -> Option<WindowId> {
         "foreground at click"
     );
     hit
+}
+
+/// Visible frame of a window on screen (without the invisible resize borders), physical px;
+/// `None` while it is minimized or gone.
+pub fn frame_bounds(window: WindowId) -> Option<PhysicalRect> {
+    let hwnd = existing(window).ok()?;
+    // SAFETY: read-only query on a live window.
+    if unsafe { IsIconic(hwnd) }.as_bool() {
+        return None;
+    }
+    let mut r = RECT::default();
+    // SAFETY: `r` is a RECT, the size the attribute writes.
+    unsafe {
+        DwmGetWindowAttribute(
+            hwnd,
+            DWMWA_EXTENDED_FRAME_BOUNDS,
+            (&mut r as *mut RECT).cast(),
+            size_of::<RECT>() as u32,
+        )
+    }
+    .ok()?;
+    physical(r)
+}
+
+/// Where a minimized window comes back on screen, physical px: its normal rectangle, or
+/// the work area of its monitor when it restores maximized. Includes the invisible borders.
+pub fn restore_bounds(window: WindowId) -> Option<PhysicalRect> {
+    let hwnd = existing(window).ok()?;
+    let mut p = WINDOWPLACEMENT {
+        length: size_of::<WINDOWPLACEMENT>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: `p` is sized and initialized as the API requires.
+    unsafe { GetWindowPlacement(hwnd, &mut p) }.ok()?;
+    let normal = p.rcNormalPosition;
+    // SAFETY: plain monitor lookup; NEAREST never returns null.
+    let monitor = unsafe { MonitorFromRect(&normal, MONITOR_DEFAULTTONEAREST) };
+    let mut info = MONITORINFO {
+        cbSize: size_of::<MONITORINFO>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: `info` is sized as the API requires.
+    unsafe { GetMonitorInfoW(monitor, &mut info) }.ok().ok()?;
+    let (work, full) = (info.rcWork, info.rcMonitor);
+    if p.flags.0 & WPF_RESTORETOMAXIMIZED.0 != 0 {
+        return physical(work);
+    }
+    // rcNormalPosition is in workspace coordinates: offset by the work area's origin.
+    let (dx, dy) = (work.left - full.left, work.top - full.top);
+    physical(RECT {
+        left: normal.left + dx,
+        top: normal.top + dy,
+        right: normal.right + dx,
+        bottom: normal.bottom + dy,
+    })
+}
+
+fn physical(r: RECT) -> Option<PhysicalRect> {
+    let (w, h) = (r.right - r.left, r.bottom - r.top);
+    (w > 0 && h > 0).then_some(PhysicalRect {
+        x: r.left,
+        y: r.top,
+        width: w as u32,
+        height: h as u32,
+    })
+}
+
+/// Turns Windows' own minimize/restore animation off (`true`) or back on for one window,
+/// around a Dock-initiated minimize or restore that draws its own effect (PoC-22).
+/// Documented DWM attribute; accepted for windows of other processes (S_OK in PoC-22).
+pub fn set_transitions_disabled(window: WindowId, disabled: bool) -> PlatformResult<()> {
+    let hwnd = existing(window)?;
+    let value = BOOL::from(disabled);
+    // SAFETY: `value` is a BOOL, the size the attribute reads, alive for the call.
+    unsafe {
+        DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_TRANSITIONS_FORCEDISABLED,
+            (&value as *const BOOL).cast(),
+            size_of::<BOOL>() as u32,
+        )
+    }
+    .map_err(|e| os_error("DwmSetWindowAttribute(TRANSITIONS_FORCEDISABLED)", &e))
 }
 
 pub(super) fn own_pid() -> u32 {

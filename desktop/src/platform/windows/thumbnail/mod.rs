@@ -42,6 +42,9 @@ use super::window_manager::{hwnd_of, last_os_error, os_error};
 use crate::core::{BgraFrame, WindowId};
 use crate::platform::{PhysicalRect, PlatformError, PlatformResult, PointerButton, SurfaceInput};
 
+mod overlay;
+pub use overlay::{ThumbOverlay, Thumbnails};
+
 const CLASS_NAME: PCWSTR = w!("WinMcDock.Preview");
 
 struct Shared {

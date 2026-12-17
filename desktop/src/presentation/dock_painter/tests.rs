@@ -562,3 +562,24 @@ fn render_volume_hud() {
         }
     }
 }
+
+#[test]
+fn item_boxes_grow_around_the_rest_centre_under_the_pointer() {
+    let at_rest = scene(Theme::Dark, 1.0, 5, None);
+    let k = at_rest
+        .items
+        .iter()
+        .position(|it| matches!(it, DockItem::App(_)))
+        .unwrap();
+    let centre = at_rest.rest.item_x[k] + at_rest.rest.item_size[k] / 2.0;
+    let s = scene(Theme::Dark, 1.0, 5, Some(centre));
+    let rest = item_rects(&s)[k];
+    let drawn = item_boxes(&s)[k];
+    assert_eq!(item_boxes(&s).len(), s.items.len());
+    assert!(
+        drawn[2] - drawn[0] > rest[2] - rest[0] + 1.0,
+        "{drawn:?} vs {rest:?}"
+    );
+    let (cd, cr) = ((drawn[0] + drawn[2]) / 2.0, (rest[0] + rest[2]) / 2.0);
+    assert!((cd - cr).abs() < 1.5, "{cd} vs {cr}");
+}

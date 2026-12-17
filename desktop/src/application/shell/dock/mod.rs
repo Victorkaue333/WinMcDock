@@ -124,6 +124,7 @@ impl App {
             }),
             DockItem::ShowDesktop => self.command(Command::ToggleDesktop),
             DockItem::Clock | DockItem::Divider => {}
+            DockItem::Minimized { window, .. } => self.restore_window(window),
         }
     }
 
@@ -154,7 +155,8 @@ impl App {
                 app_id: app.app_id.clone(),
             }),
             ClickAction::Minimize(w) => self.command(Command::MinimizeWindow { window: w }),
-            ClickAction::Restore(w) | ClickAction::Focus(w) => self.focus(w),
+            ClickAction::Restore(w) => self.restore_window(w),
+            ClickAction::Focus(w) => self.focus(w),
         }
     }
 

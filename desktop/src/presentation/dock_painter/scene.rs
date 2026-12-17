@@ -130,7 +130,8 @@ pub fn item_base_size(item: &DockItem, t: &DockTokens) -> f32 {
         | DockItem::TaskView
         | DockItem::Settings
         | DockItem::App(_)
-        | DockItem::RecycleBin { .. } => m.icon_size,
+        | DockItem::RecycleBin { .. }
+        | DockItem::Minimized { .. } => m.icon_size,
         DockItem::Divider => m.divider_width,
         DockItem::SystemControl(_) => m.system_slot,
         DockItem::Clock => m.clock_width,
@@ -148,6 +149,7 @@ pub fn is_magnifiable(item: &DockItem) -> bool {
             | DockItem::Settings
             | DockItem::App(_)
             | DockItem::RecycleBin { .. }
+            | DockItem::Minimized { .. }
     )
 }
 
