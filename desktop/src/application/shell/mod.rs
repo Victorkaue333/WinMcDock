@@ -52,6 +52,7 @@ mod motion;
 mod preview;
 mod primary_bar;
 mod system;
+mod tray_panel;
 mod updater;
 
 pub(super) use preview::hide_tooltip;
@@ -125,6 +126,8 @@ pub(super) fn run(boot: Boot) -> i32 {
     // Drop the Dock window and timers on the thread that created them.
     let app = APP.with(|cell| cell.try_borrow_mut().ok().and_then(|mut a| a.take()));
     drop(app);
+    // A loop that ended with an error skipped `App::quit`; idempotent when quit already ran.
+    super::primary_bar::shutdown();
     info!("exiting");
     EXIT_CODE.with(Cell::get)
 }
@@ -227,6 +230,8 @@ struct App {
     update: updater::Updater,
     /// "Todos os monitores": the Dock copies on the other monitors.
     multi: super::multi_dock::MultiDock,
+    /// Own volume, network and language panels above the pill (ADR-021).
+    tray_panels: tray_panel::TrayPanels,
 }
 
 impl App {
@@ -306,6 +311,7 @@ impl App {
             trash_zone: TrashZone::default(),
             update: updater::Updater::default(),
             multi: Default::default(),
+            tray_panels: Default::default(),
         })
     }
 
@@ -443,23 +449,7 @@ impl App {
         let mut layout = self
             .magnifier
             .layout(rest.total_width + self.scene.tokens.magnify_room());
-        for l in &self.launches {
-            let f = l.anim.frame_at(now.duration_since(l.start));
-            let Some(i) = self.app_slot(&l.app_id) else {
-                continue;
-            };
-            if let (Some(x), Some(y), Some(size)) = (
-                layout.item_x.get_mut(i),
-                layout.item_y_offset.get_mut(i),
-                layout.item_size.get_mut(i),
-            ) {
-                // Pulse grows around the icon centre; the bounce lifts; the shake slides.
-                let grow = *size * (f.scale - 1.0);
-                *size += grow;
-                *x += f.dx - grow / 2.0;
-                *y -= f.lift + grow / 2.0;
-            }
-        }
+        self.apply_launches(&mut layout, now);
         for (id, offset, start) in &self.shifts {
             let k = 1.0 - now.duration_since(*start).as_secs_f32() / SHIFT_DURATION.as_secs_f32();
             let slot = self.app_slot(id);
@@ -514,6 +504,7 @@ impl App {
         if matches!(input, SurfaceInput::Press { .. }) {
             super::preview::dismiss();
         }
+        self.tray_panel_dock_input(&input);
         match input {
             SurfaceInput::Move { x, y } => self.pointer_at(x, y),
             SurfaceInput::Leave => self.pointer_left(),
@@ -590,9 +581,8 @@ impl App {
             Command::OpenStart => open_shell(ShellSurface::Start),
             Command::OpenSearch => open_shell(ShellSurface::Search),
             Command::OpenTaskView => open_shell(ShellSurface::TaskView),
-            Command::OpenTrayOverflow => {
-                background("tray-overflow", || open_shell(ShellSurface::TrayOverflow))
-            }
+            Command::OpenTrayOverflow => self.open_tray_overflow(),
+            Command::OpenSystemSurface(surface) => system::open_system_surface(surface),
             Command::OpenRecycleBin => background("recycle-bin-open", || {
                 log_err("open Recycle Bin", recycle_bin::open());
             }),
@@ -671,11 +661,16 @@ impl App {
     // ---- platform events ----
 
     fn on_platform(&mut self, event: PlatformEvent) {
+        self.full_screen_on(&event);
         let audio_before = self.state.audio();
         let changed = self.state.apply(&event);
+        self.tray_panel_on_platform(&event);
         match event {
             // The first reading (startup) is not a change the user made: no HUD.
-            PlatformEvent::VolumeChanged { .. } if changed && audio_before.is_some() => {
+            // The open volume panel shows the level itself: no HUD over it.
+            PlatformEvent::VolumeChanged { .. }
+                if changed && audio_before.is_some() && !self.tray_panels.is_open() =>
+            {
                 self.show_hud();
             }
             PlatformEvent::RunningSnapshot(apps) => {
@@ -725,6 +720,7 @@ impl App {
                 tip.text = text;
             }
             self.refresh_items();
+            self.sync_preview_windows();
         }
     }
 

@@ -6,3 +6,4 @@ pub mod dock_painter;
 pub mod island_painter;
 pub mod preview_painter;
 pub mod tokens;
+pub mod tray_panel_painter;

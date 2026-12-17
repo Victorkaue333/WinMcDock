@@ -4,7 +4,9 @@
 
 pub mod appbar;
 pub mod audio;
+pub mod audio_devices;
 pub mod autostart;
+pub mod bluetooth;
 pub mod catalog;
 pub mod desktop;
 pub mod display;
@@ -12,6 +14,7 @@ pub mod dock_window;
 pub mod drop_target;
 pub mod events;
 pub mod icons;
+pub mod input_lang;
 pub mod instance;
 pub mod island_window;
 pub mod launcher;
@@ -27,7 +30,9 @@ pub mod taskbar;
 pub mod taskbar_pins;
 pub mod thumbnail;
 pub mod tray;
+pub mod tray_panel_window;
 pub mod updater;
+pub mod wifi;
 pub mod window_manager;
 
 use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND, RPC_E_CHANGED_MODE};

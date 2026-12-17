@@ -3,7 +3,7 @@
 use super::{App, log_err};
 use crate::application::view;
 use crate::application::view::MenuAction;
-use crate::core::{Command, DockItem, WindowId};
+use crate::core::{Command, DockItem, SystemSurface, WindowId};
 use crate::platform::windows::events::PlatformCommand;
 use tracing::debug;
 
@@ -81,6 +81,8 @@ impl App {
             }
             MenuAction::OpenRecycleBin => self.command(Command::OpenRecycleBin),
             MenuAction::EmptyRecycleBin => self.command(Command::EmptyRecycleBin),
+            MenuAction::System(SystemSurface::SoundOutput) => self.open_volume_panel(),
+            MenuAction::System(surface) => self.command(Command::OpenSystemSurface(surface)),
             MenuAction::DockOptions => self.open_cc(None),
         }
     }
