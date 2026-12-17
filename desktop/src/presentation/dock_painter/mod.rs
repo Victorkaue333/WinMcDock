@@ -24,7 +24,7 @@ use std::collections::hash_map::Entry;
 use ab_glyph::FontVec;
 use tiny_skia::{
     Color, FillRule, FilterQuality, GradientStop, LinearGradient, Mask, Paint, Pixmap, PixmapPaint,
-    Point, Rect as SkRect, SpreadMode, Stroke, Transform,
+    Point, SpreadMode, Stroke, Transform,
 };
 
 use crate::core::{AppId, BgraFrame, DockItem, RgbaImage, SystemControlKind};
@@ -321,7 +321,8 @@ impl Ctx<'_> {
         let pressed = scene.pressed == Some(i) && scene.drag.is_none();
         let grown = sl.size > sl.base + 0.5;
         match &scene.items[i] {
-            DockItem::Divider => self.divider(&sl),
+            // The maintainer removed the divider lines; the slot stays as a gap between groups.
+            DockItem::Divider => {}
             DockItem::Start => self.shell_button(&sl, Symbol::Start, hovered, pressed, grown),
             DockItem::Search => self.shell_button(&sl, Symbol::Search, hovered, pressed, grown),
             DockItem::TaskView => self.shell_button(&sl, Symbol::TaskView, hovered, pressed, grown),
@@ -388,23 +389,6 @@ impl Ctx<'_> {
         Some([l, self.lay.row_center_y - h / 2.0, r - l, h])
     }
 
-    fn divider(&mut self, sl: &Slot) {
-        let (m, c) = (&self.t.metrics, self.lay.capsule);
-        let w = m.divider_width.max(1.0).round();
-        let x = (sl.x + sl.size / 2.0 - w / 2.0).round();
-        // Inside the control chip the divider is a short tick of the chip's height.
-        let (top, h) = match self.pill_rect() {
-            Some([px, py, pw, ph]) if x > px && x < px + pw => (py + ph * 0.25, ph * 0.5),
-            _ => (c.t + m.divider_inset, c.h() - 2.0 * m.divider_inset),
-        };
-        self.glyph_scrim([x, top, w, h], w / 2.0, w);
-        if let Some(r) = SkRect::from_xywh(x, top, w, h) {
-            let mut p = Paint::default();
-            p.set_color(shapes::color(self.t.palette.divider));
-            self.pix.fill_rect(r, &p, Transform::identity(), None);
-        }
-    }
-
     /// Size/top of a tile item after the pressed shrink (around its center).
     fn pressed_box(&self, sl: &Slot, pressed: bool) -> (f32, f32, f32) {
         if !pressed {
@@ -432,15 +416,12 @@ impl Ctx<'_> {
         self.symbol(sym, x + s / 2.0, y + s / 2.0, s * 0.46);
     }
 
-    /// Start, Search, Task View and Settings: a glyph on the same subtle tile as the other
-    /// tiles in every theme (the icon style decides, never the theme), highlight on top.
+    /// Start, Search, Task View and Settings: a bare glyph like the app icons (no tile, by the
+    /// maintainer's choice), highlight only on hover/press.
     fn shell_button(&mut self, sl: &Slot, sym: Symbol, hovered: bool, pressed: bool, grown: bool) {
         let (x, y, s) = self.pressed_box(sl, pressed);
         let (r, p) = (self.t.tile_radius(s), self.t.palette);
         self.glyph_scrim([x, y, s, s], r, 0.0);
-        if self.t.tiles {
-            self.fill_rrect(x, y, s, s, r, p.tile_fill);
-        }
         if pressed {
             self.fill_rrect(x, y, s, s, r, p.pressed_fill);
         } else if hovered && !grown {

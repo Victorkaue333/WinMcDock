@@ -157,6 +157,7 @@ binário nem pipeline. Nenhuma funcionalidade do produto foi implementada.
   `TEMPLATE-benchmark-report.md` e `TEMPLATE-bug-report.md`.
 
 ### Alterado
+- Visual da Dock mais limpo, a pedido do mantenedor: Iniciar, Pesquisa, Visão de Tarefas e Configurações sem o quadrado atrás (destaque só ao passar o mouse); sem as linhas de divisão (fica só o espaço entre os grupos); relógio maior (fonte 12 → 14 DIP).
 
 - Código organizado em uma pasta por funcionalidade ou tela (refactor, sem mudança de comportamento; pedido do mantenedor em 17/dez/2026): cada módulo filho de uma camada ou de um módulo contêiner (`application/`, `application/shell/`, `core/`, `animation/`, `config/`, `config/schema/`, `diagnostics/`, `icons/`, `platform/windows/`, `presentation/`, `control_center/pages/`) passa de `foo.rs` para `foo/mod.rs` (109 arquivos), e cada página do Control Center vai para `ui/pages/<página>/<página>.slint` (`future.slint` vira `media/media.slint`). A árvore de módulos não muda: caminhos `crate::`, nomes de teste e alvos de log são os mesmos. Mesma lista de testes (329), mesmas imagens do Control Center byte a byte. Por quê: cada agente ou funcionalidade acrescenta arquivos na própria pasta sem tocar arquivos de outra.
 

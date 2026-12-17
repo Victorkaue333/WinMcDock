@@ -228,7 +228,7 @@ controlável com blur real é **a validar na PoC-04** (ADR-008).
 | Raio de influência da magnificação | `magnification.radius` | — | sem valor de trabalho (a definir) |
 | Fonte do tooltip | `tooltip.font.size` | 12–13 DIP | 12 DIP |
 | Distância do tooltip e da prévia | `tooltip.gap` (`TOOLTIP_GAP`) | — | 10 DIP acima do ícone ampliado (tooltip) e do topo da cápsula ou do ícone ampliado (janela da prévia); um token só, para as duas ficarem à mesma distância |
-| Fonte do relógio e da data | `clock.font.size` | 11–13 DIP | 12 DIP |
+| Fonte do relógio e da data | `clock.font.size` | 11–15 DIP | 14 DIP |
 | Família tipográfica | `font.family` | — | seção 11 |
 
 Os tokens de `system.icon.size` e `indicator.size` estão em 4.1. Tokens derivados (largura da área do relógio, altura
