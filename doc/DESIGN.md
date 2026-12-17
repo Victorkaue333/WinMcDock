@@ -297,7 +297,7 @@ Regras de normalização:
   o disco do logo não aparecer contornado. Se o logo sumir nessa cor (logo de uma cor só), o tile vira um tom da mesma
   cor com contraste ≥ 3:1. Glifo branco, preto ou cinza recebe o neutro (`color.elevated`) que mais contrasta com ele.
   Logo multicolorido sem cor dominante (ex.: Chrome) recebe o neutro claro, ou o escuro se menos da metade dele for
-  legível no claro. A cor independe do tema. Código: `desktop/src/icons/tile.rs`.
+  legível no claro. A cor independe do tema. Código: `desktop/src/icons/tile/mod.rs`.
 - Fallback para ícone ausente: ícone genérico próprio (ativo do projeto), nunca emoji ou caractere Unicode.
 - Processar no **carregamento** e guardar em cache (memória LRU e disco); invalidar quando o executável muda.
 - **Nada de processamento gráfico durante animação.** A magnificação só redimensiona bitmaps prontos; reduz,

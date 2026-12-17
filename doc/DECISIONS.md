@@ -270,7 +270,7 @@ Regras:
 - **Data:** 16/dez/2026
 - **Decisores:** mantenedor (aprova); orquestrador (Opus) redigiu
 - **Requisitos afetados:** RF-034 (novo), RF-024, RNF-008, RNF-009, RNF-018, RNF-020
-- **PoCs relacionadas:** nenhuma. A prova está nos testes de `desktop/src/core/update.rs` e `desktop/src/platform/windows/updater.rs`.
+- **PoCs relacionadas:** nenhuma. A prova está nos testes de `desktop/src/core/update/mod.rs` e `desktop/src/platform/windows/updater/mod.rs`.
 - **Contexto:**
   - O mantenedor pediu que a cópia baixada se atualize no próprio lugar quando ele publicar uma release (16/dez/2026).
   - O `CLAUDE.md` (§4, §11, §17) proíbe atualização automática silenciosa e chamada de rede não pedida. O RNF-009 diz que nenhum dado sai da máquina, e o RNF-018 pede o app 100% offline.

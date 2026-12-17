@@ -1,0 +1,156 @@
+import { Tokens } from "../../tokens.slint";
+import { Settings } from "../../settings.slint";
+import { Button, Toggle, SettingsGroup, SettingsRow, InfoBanner } from "../../components.slint";
+import { PageHeader } from "../common.slint";
+
+// Status pill for one capability: a dot plus a word, never colour alone.
+component CapabilityBadge inherits Rectangle {
+    in property <int> level;
+    in property <string> name;
+    private property <string> status: root.level == 0 ? @tr("Suportado") : root.level == 1 ? @tr("Limitado") : @tr("Indisponível");
+    background: Tokens.surface-elevated;
+    border-radius: self.height / 2;
+    accessible-role: text;
+    accessible-label: "\{root.name}: \{root.status}";
+    HorizontalLayout {
+        padding-left: Tokens.space-2;
+        padding-right: Tokens.space-2;
+        padding-top: Tokens.space-1;
+        padding-bottom: Tokens.space-1;
+        spacing: Tokens.space-2;
+        alignment: center;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: Tokens.space-2;
+                height: Tokens.space-2;
+                border-radius: self.width / 2;
+                background: root.level == 0 ? Tokens.text-secondary : root.level == 1 ? Tokens.warning-icon : transparent;
+                border-width: root.level == 2 ? 1px : 0px;
+                border-color: Tokens.text-disabled;
+            }
+        }
+
+        Text {
+            text: root.status;
+            color: root.level == 2 ? Tokens.text-secondary : Tokens.text-primary;
+            font-size: Tokens.text-small;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component SystemPage inherits VerticalLayout {
+    // Same order as `Capabilities::entries()` (src/core/capabilities/mod.rs); index 14 is show_desktop.
+    private property <[string]> cap-names: [@tr("Desfoque do fundo"), @tr("Enumeração de janelas"), @tr("Ativação de janelas"), @tr("Miniaturas de janelas"), @tr("Selos de notificação"), @tr("Ícones de bandeja de terceiros"), @tr("Volume"), @tr("Microfone"), @tr("Troca de dispositivo de saída"), @tr("Estado da rede"), @tr("Bateria"), @tr("Idioma do teclado"), @tr("Início com o sistema"), @tr("Vários monitores"), @tr("Mostrar área de trabalho"), @tr("Atividade do microfone"), @tr("Wi-Fi"), @tr("Bluetooth")];
+    // Glyph per capability, same order.
+    private property <[string]> cap-icons: ["\u{EB42}", "\u{E7C4}", "\u{E8A7}", "\u{E91B}", "\u{EA8F}", "\u{E70E}", "\u{E767}", "\u{E720}", "\u{E7F5}", "\u{E701}", "\u{E83F}", "\u{E765}", "\u{E7E8}", "\u{E7F4}", "\u{ECA5}", "\u{E720}"];
+    // Text per reason code from `mapping::reason_code` (control_center/mapping.rs); 0 = none.
+    private property <[string]> reason-texts: [
+        "",
+        @tr("Sem desfoque real: a Dock usa um fundo tingido."),
+        @tr("Requer o Windows 11 22H2 ou mais recente."),
+        @tr("Não foi possível identificar a versão do Windows."),
+        @tr("O Windows pode impedir que um app venha para a frente."),
+        @tr("Ainda não disponível nesta versão."),
+        @tr("O Windows não oferece uma forma pública de fazer isso."),
+        @tr("Nenhum dispositivo de saída de áudio encontrado."),
+        @tr("Sem forma pública no Windows; use as configurações de som."),
+        @tr("O serviço de rede do Windows não respondeu."),
+        @tr("Não foi possível ler o estado de energia."),
+        @tr("Este computador não tem bateria."),
+        @tr("O estado da bateria é desconhecido."),
+        @tr("Não verificado neste sistema."),
+        @tr("Não disponível neste sistema."),
+        @tr("Abre a bandeja do Windows (Win+B); os ícones não são listados pela Dock."),
+        @tr("Nenhum dispositivo de captura de áudio encontrado."),
+        @tr("Usa uma interface não documentada do Windows (ADR-021); se falhar, abre as configurações de som."),
+        @tr("Este computador não tem adaptador Wi-Fi."),
+        @tr("Este computador não tem rádio Bluetooth."),
+        @tr("O Windows não informou o estado dos rádios."),
+    ];
+    private property <bool> show-desktop-unavailable: Settings.cap-levels[14] == 2;
+    spacing: Tokens.space-5;
+    PageHeader {
+        title: @tr("Sistema");
+        subtitle: @tr("Controles da Dock e o que este computador oferece ao WinMcDock.");
+    }
+
+    SettingsGroup {
+        title: @tr("Controles");
+        SettingsRow {
+            first: true;
+            icon: "\u{E75B}";
+            title: @tr("Mostrar a Dock");
+            description: @tr("Desligada, a Dock sai da tela; reative aqui ou pelo ícone na bandeja.");
+            Toggle {
+                label: @tr("Mostrar a Dock");
+                checked <=> Settings.show-dock;
+                toggled => {
+                    Settings.changed();
+                }
+            }
+        }
+
+        SettingsRow {
+            icon: "\u{ECA5}";
+            title: @tr("Botão Mostrar área de trabalho");
+            description: root.show-desktop-unavailable ? @tr("Indisponível neste sistema: {}", root.reason-texts[Settings.cap-reasons[14]]) : @tr("Botão depois do relógio; clique mostra a área de trabalho, clique de novo restaura as janelas.");
+            disabled: root.show-desktop-unavailable;
+            Toggle {
+                label: @tr("Botão Mostrar área de trabalho");
+                enabled: !root.show-desktop-unavailable;
+                checked <=> Settings.show-desktop-button;
+                toggled => {
+                    Settings.changed();
+                }
+            }
+        }
+
+        SettingsRow {
+            icon: "\u{E7C4}";
+            title: @tr("Usar a WinMcDock como barra principal");
+            description: @tr("A barra do Windows some enquanto a Dock roda e volta ao sair.");
+            Toggle {
+                label: @tr("Usar a WinMcDock como barra principal");
+                checked <=> Settings.primary-bar;
+                toggled => {
+                    Settings.changed();
+                }
+            }
+        }
+
+        SettingsRow {
+            icon: "\u{E7E8}";
+            title: @tr("Desligar a WinMcDock");
+            description: @tr("Fecha a Dock e devolve a barra do Windows. Para abrir de novo, use o menu Iniciar.");
+            Button {
+                text: @tr("Desligar…");
+                a11y-label: @tr("Desligar a WinMcDock");
+                clicked => {
+                    Settings.quit-confirm-open = true;
+                }
+            }
+        }
+    }
+
+    InfoBanner {
+        kind: 0;
+        // Recovery path kept visible (ADR-009) after the row text was shortened.
+        text: @tr("Não exige administrador nem altera o Explorer. Se a Dock for fechada à força, a barra do Windows volta no próximo início; para trazê-la na hora, rode “windock.exe --restore-taskbar”.");
+    }
+
+    SettingsGroup {
+        title: @tr("Recursos detectados neste sistema");
+        for name[i] in root.cap-names: SettingsRow {
+            first: i == 0;
+            icon: root.cap-icons[i];
+            title: name;
+            description: root.reason-texts[Settings.cap-reasons[i]];
+            CapabilityBadge {
+                level: Settings.cap-levels[i];
+                name: name;
+            }
+        }
+    }
+}

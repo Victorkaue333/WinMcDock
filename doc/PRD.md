@@ -222,7 +222,7 @@ Critérios de aceite:
 - DADO um encerramento forçado ou queda de energia com a barra oculta, QUANDO a Dock iniciar de novo ou o usuário rodar `windock.exe --restore-taskbar`, ENTÃO a barra volta ao estado gravado no arquivo de estado e o arquivo é apagado. Até lá a barra principal fica oculta (medido na PoC-12; ver ADR-020).
 - DADO a desinstalação, QUANDO o desinstalador rodar, ENTÃO ele chama `windock.exe --restore-taskbar` antes de remover os arquivos.
 
-Nota (16/dez/2026): PoC-12 executada, com resultado na seção 6.1 da [PLATFORM-INTEGRATION](PLATFORM-INTEGRATION.md). Código em `platform/windows/taskbar.rs` e `appbar.rs`, ainda não ligado.
+Nota (16/dez/2026): PoC-12 executada, com resultado na seção 6.1 da [PLATFORM-INTEGRATION](PLATFORM-INTEGRATION.md). Código em `platform/windows/taskbar/mod.rs` e `appbar/mod.rs`, ainda não ligado.
 
 ### RF-017 — Persistência local
 

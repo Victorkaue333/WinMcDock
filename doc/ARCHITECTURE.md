@@ -182,11 +182,19 @@ licença do Slint usar e como cumprir a atribuição]`), o renderizador (ADR-010
 Decisão do mantenedor para que agentes em paralelo não editem o mesmo arquivo: cada funcionalidade tem seus
 arquivos, e as regras de negócio sem dependência de SO ficam em `core`. Só estrutura, sem mudança de comportamento.
 
+Regra de pastas: todo módulo filho de uma camada ou de um módulo contêiner (`application/`, `application/shell/`,
+`core/`, `animation/`, `config/`, `config/schema/`, `diagnostics/`, `icons/`, `platform/windows/`, `presentation/`,
+`presentation/control_center/pages/`) é uma pasta com `mod.rs` como entrada (`core/dock/mod.rs`, nunca `core/dock.rs`).
+Arquivo novo de uma funcionalidade entra na pasta dela, declarado com `mod` no `mod.rs` dela. Partes de uma pasta já
+existente ficam como arquivos dentro dela (`dock_painter/{scene,scrim,shapes,text,tests}.rs`,
+`control_center/{mapping,update_view,render_test,ui_test}.rs`). Páginas Slint: `ui/pages/<página>/<página>.slint`;
+`ui/app.slint`, `settings.slint`, `tokens.slint`, `components.slint` e `ui/pages/common.slint` são compartilhados.
+
 | Onde | Como fica |
 |---|---|
-| `application/shell/` | `mod.rs` com o `App` (campos, construção, despachantes, `with_app`); um arquivo por funcionalidade com `impl App`: `dock`, `motion`, `drag`, `menu`, `icons`, `system`, `monitors`, `primary_bar`, `preview`, `island`, `control_center`, `cc_pages`, `updater`, `config_apply` |
-| `presentation/control_center/pages/` | um arquivo por página: a parte do `UiState` da página (config ↔ `Settings`) e os callbacks dela; `live.rs` atende Monitores e Desempenho. `mapping.rs` só monta o `UiState`; `control_center.rs` cuida da janela |
-| `config/schema/` | um arquivo por seção (`appearance`, `layout`, `windows`…), reexportados em `schema/mod.rs`; o formato JSON é o mesmo (teste de ida e volta byte a byte com uma config completa) |
+| `application/shell/` | `mod.rs` com o `App` (campos, construção, despachantes, `with_app`); uma pasta por funcionalidade com `impl App`: `dock`, `motion`, `drag`, `menu`, `icons`, `system`, `monitors`, `primary_bar`, `preview`, `island`, `control_center`, `cc_pages`, `updater`, `config_apply` |
+| `presentation/control_center/pages/` | uma pasta por página: a parte do `UiState` da página (config ↔ `Settings`) e os callbacks dela; `live/` atende Monitores e Desempenho. `mapping.rs` só monta o `UiState`; `control_center/mod.rs` cuida da janela |
+| `config/schema/` | uma pasta por seção (`appearance/`, `layout/`, `windows/`…), reexportados em `schema/mod.rs`; o formato JSON é o mesmo (teste de ida e volta byte a byte com uma config completa) |
 | `core/` | `drag` (índice de inserção e alvo do arraste), `pins` (mover, adicionar, remover fixados), `notice` (avisos novos da ilha) |
 | `ui/settings.slint` | continua um arquivo: um `global` do Slint não se divide entre arquivos e várias propriedades servem a mais de uma página |
 

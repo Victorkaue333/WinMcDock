@@ -6,18 +6,18 @@ import { Settings, SearchEntry, PinnedItem, CatalogItem, MonitorItem, PerfNumber
 import { Button, Toggle, Slider, Select, SearchField, SidebarItem, SettingsGroup, SettingsRow, ColorPicker, ThemeSelector, DockPreview, ConfirmDialog } from "components.slint";
 
 import { PageTitle, PageHeader } from "pages/common.slint";
-import { GeneralPage } from "pages/general.slint";
-import { AppearancePage } from "pages/appearance.slint";
-import { LayoutPage } from "pages/layout.slint";
-import { IconsPage } from "pages/icons.slint";
-import { AnimationsPage } from "pages/animations.slint";
-import { SystemPage } from "pages/system.slint";
-import { AboutPage } from "pages/about.slint";
-import { ItemsPage } from "pages/items.slint";
-import { MediaPage } from "pages/future.slint";
-import { MonitorsPage } from "pages/monitors.slint";
-import { PerformancePage } from "pages/performance.slint";
-import { WindowsPage } from "pages/windows.slint";
+import { GeneralPage } from "pages/general/general.slint";
+import { AppearancePage } from "pages/appearance/appearance.slint";
+import { LayoutPage } from "pages/layout/layout.slint";
+import { IconsPage } from "pages/icons/icons.slint";
+import { AnimationsPage } from "pages/animations/animations.slint";
+import { SystemPage } from "pages/system/system.slint";
+import { AboutPage } from "pages/about/about.slint";
+import { ItemsPage } from "pages/items/items.slint";
+import { MediaPage } from "pages/media/media.slint";
+import { MonitorsPage } from "pages/monitors/monitors.slint";
+import { PerformancePage } from "pages/performance/performance.slint";
+import { WindowsPage } from "pages/windows/windows.slint";
 
 export { Settings, SearchEntry, PinnedItem, CatalogItem, MonitorItem, PerfNumbers }
 
@@ -127,7 +127,7 @@ component SearchResultRow inherits Rectangle {
 }
 
 export component ControlCenterWindow inherits Window {
-    // Indices follow `PAGE_IDS` in control_center.rs.
+    // Indices follow `PAGE_IDS` in control_center/mod.rs.
     out property <[string]> page-names: [@tr("Geral"), @tr("Aparência"), @tr("Layout"), @tr("Ícones"), @tr("Animações"), @tr("Janelas"), @tr("Multimídia"), @tr("Sistema"), @tr("Monitores"), @tr("Desempenho"), @tr("Sobre e atualizações"), @tr("Itens da Dock")];
     // Segoe Fluent Icons glyph per page index.
     out property <[string]> page-icons: ["\u{E713}", "\u{E790}", "\u{E8A9}", "\u{E71D}", "\u{E916}", "\u{E737}", "\u{E8D6}", "\u{E770}", "\u{E7F4}", "\u{E9D9}", "\u{E946}", "\u{E718}"];

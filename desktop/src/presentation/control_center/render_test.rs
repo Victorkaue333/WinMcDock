@@ -90,7 +90,7 @@ fn render_pages_headless() {
             },
         },
     ];
-    // What `platform/windows/probe.rs` reports on a Windows 11 desktop without battery, so the
+    // What `platform/windows/probe/mod.rs` reports on a Windows 11 desktop without battery, so the
     // Sistema page reads as in real use (not "Não verificado" everywhere).
     let mut caps = Capabilities::none("not provided by the platform");
     caps.backdrop_blur = CapabilityLevel::Degraded("layered window: tinted fallback");

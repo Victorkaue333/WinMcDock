@@ -1,0 +1,161 @@
+// Janelas: how the Dock shows and handles open windows (`config.windows`, `config.indicators`,
+// `config.system_items.settings`). Every control here is live; Lixeira and Visão de Tarefas live on Itens da Dock.
+import { Tokens } from "../../tokens.slint";
+import { Settings } from "../../settings.slint";
+import { SettingsGroup, SettingsRow, SegmentedControl, Toggle } from "../../components.slint";
+import { PageHeader } from "../common.slint";
+
+export component WindowsPage inherits VerticalLayout {
+    // Index 3 of `Capabilities::entries()` is "thumbnails" (RF-019).
+    private property <bool> previews-unavailable: Settings.cap-levels[3] == 2;
+    // 0 ponto, 1 linha, 2 desligado: `show-running` off wins over the style.
+    private property <int> indicator-mode: Settings.show-running ? Settings.indicator-style : 2;
+    // The segmented control assigns `selected` itself, which drops a binding; resync on outside changes.
+    changed indicator-mode => {
+        indicator.selected = self.indicator-mode;
+    }
+    // Rápida 250, Normal 400, Calma 700 ms; any other stored value shows as Normal.
+    private property <int> delay-mode: Settings.preview-delay == 250 ? 0 : Settings.preview-delay == 700 ? 2 : 1;
+    changed delay-mode => {
+        delay.selected = self.delay-mode;
+    }
+    spacing: Tokens.space-5;
+    PageHeader {
+        title: @tr("Janelas");
+        subtitle: @tr("Como a Dock mostra e controla os apps abertos.");
+    }
+
+    SettingsGroup {
+        title: @tr("Clique e roda");
+        SettingsRow {
+            first: true;
+            icon: "\u{E921}";
+            title: @tr("Clique no app aberto minimiza a janela");
+            description: @tr("Como na barra do Windows. Desligado, o clique só traz a janela para a frente.");
+            Toggle {
+                label: @tr("Clique no app aberto minimiza a janela");
+                checked <=> Settings.click-minimizes;
+                toggled => {
+                    Settings.changed();
+                }
+            }
+        }
+
+        SettingsRow {
+            icon: "\u{E962}";
+            title: @tr("Roda sobre um app");
+            description: @tr("Num app com várias janelas abertas, a roda do mouse traz a próxima para a frente. Desligado, a roda não faz nada sobre os apps.");
+            Toggle {
+                label: @tr("Roda sobre um app");
+                checked <=> Settings.wheel-cycle;
+                toggled => {
+                    Settings.changed();
+                }
+            }
+        }
+    }
+
+    SettingsGroup {
+        title: @tr("Apps abertos");
+        SettingsRow {
+            first: true;
+            icon: "\u{E9D9}";
+            title: @tr("Indicador de app aberto");
+            description: @tr("Marca abaixo do ícone dos apps que têm janela aberta.");
+            indicator := SegmentedControl {
+                label: @tr("Indicador de app aberto");
+                options: [@tr("Ponto"), @tr("Linha"), @tr("Desligado")];
+                selected: root.indicator-mode;
+                selected-changed(i) => {
+                    Settings.show-running = i != 2;
+                    if (i != 2) {
+                        Settings.indicator-style = i;
+                    }
+                    Settings.changed();
+                }
+            }
+        }
+    }
+
+    SettingsGroup {
+        title: @tr("Prévia");
+        // RF-019
+        SettingsRow {
+            first: true;
+            icon: "\u{E8B9}";
+            title: @tr("Prévia das janelas ao passar o mouse");
+            description: root.previews-unavailable ? @tr("Ainda não disponível neste sistema.") : @tr("Miniaturas das janelas ao parar o mouse no ícone do app.");
+            disabled: root.previews-unavailable;
+            Toggle {
+                label: @tr("Prévia das janelas ao passar o mouse");
+                enabled: !root.previews-unavailable;
+                checked <=> Settings.previews-enabled;
+                toggled => {
+                    Settings.changed();
+                }
+            }
+        }
+
+        SettingsRow {
+            icon: "\u{E916}";
+            title: @tr("Prévia das janelas");
+            description: @tr("Quanto tempo o cursor fica parado num app aberto até a prévia aparecer.");
+            disabled: root.previews-unavailable || !Settings.previews-enabled;
+            delay := SegmentedControl {
+                label: @tr("Tempo até a prévia das janelas");
+                options: [@tr("Rápida"), @tr("Normal"), @tr("Calma")];
+                selected: root.delay-mode;
+                enabled: !root.previews-unavailable && Settings.previews-enabled;
+                selected-changed(i) => {
+                    Settings.preview-delay = i == 0 ? 250 : i == 2 ? 700 : 400;
+                    Settings.changed();
+                }
+            }
+        }
+    }
+
+    SettingsGroup {
+        title: @tr("No fim da Dock");
+        SettingsRow {
+            first: true;
+            icon: "\u{E737}";
+            title: @tr("Mostrar apps abertos que não estão fixados");
+            description: @tr("Aparecem depois dos fixados enquanto tiverem uma janela aberta.");
+            Toggle {
+                label: @tr("Mostrar apps abertos que não estão fixados");
+                checked <=> Settings.show-unpinned;
+                toggled => {
+                    Settings.changed();
+                }
+            }
+        }
+
+        SettingsRow {
+            icon: "\u{E76F}";
+            title: @tr("Separador entre fixados e abertos");
+            description: @tr("Uma linha fina antes dos apps abertos que não estão fixados.");
+            disabled: !Settings.show-unpinned;
+            Toggle {
+                label: @tr("Separador entre fixados e abertos");
+                enabled: Settings.show-unpinned;
+                checked <=> Settings.pinned-separator;
+                toggled => {
+                    Settings.changed();
+                }
+            }
+        }
+
+        SettingsRow {
+            icon: "\u{E713}";
+            title: @tr("Botão de configurações na Dock");
+            description: @tr("Uma engrenagem no fim dos apps que abre esta janela, sem precisar do botão direito.");
+            Toggle {
+                label: @tr("Botão de configurações na Dock");
+                checked <=> Settings.show-settings-button;
+                toggled => {
+                    Settings.changed();
+                }
+            }
+        }
+    }
+}

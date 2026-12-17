@@ -1,0 +1,96 @@
+import { Tokens } from "../../tokens.slint";
+import { Settings } from "../../settings.slint";
+import { Slider, SettingsGroup, SettingsRow } from "../../components.slint";
+import { PageHeader } from "../common.slint";
+
+// Slider ranges mirror the `Layout::*` range constants in src/config/schema/layout/mod.rs.
+export component LayoutPage inherits VerticalLayout {
+    // Bar height = icon size + 2 x the room above and below the icons (`layout.dock_height`);
+    // the room is what is stored, so the bar keeps its proportions when the icon size changes.
+    private property <float> bar-height: Settings.icon-size + 2 * Settings.bar-padding;
+    // The slider assigns `value` itself, which drops a binding; resync on outside changes.
+    changed bar-height => {
+        height-slider.value = self.bar-height;
+    }
+    alignment: start;
+    spacing: Tokens.space-5;
+    PageHeader {
+        title: @tr("Layout");
+        subtitle: @tr("Tamanho, espaçamento e posição da Dock na tela.");
+    }
+
+    SettingsGroup {
+        title: @tr("Tamanho");
+        SettingsRow {
+            first: true;
+            icon: "\u{E740}";
+            title: @tr("Tamanho dos ícones");
+            description: @tr("Tamanho de cada ícone em repouso. A barra acompanha.");
+            Slider {
+                label: @tr("Tamanho dos ícones");
+                minimum: 24;
+                maximum: 64;
+                value <=> Settings.icon-size;
+                value-text: "\{Math.round(self.value)} DIP";
+                edited => {
+                    Settings.changed();
+                }
+            }
+        }
+
+        // Range: icon size + 2 x `Layout::BAR_PADDING` (2..=16 DIP above and below the icons).
+        SettingsRow {
+            icon: "\u{E8B3}";
+            title: @tr("Altura da barra");
+            description: @tr("Menos deixa a Dock fina, com pouco espaço acima e abaixo dos ícones; mais, encorpada.");
+            height-slider := Slider {
+                label: @tr("Altura da barra");
+                minimum: Settings.icon-size + 4;
+                maximum: Settings.icon-size + 32;
+                step: 2;
+                value: root.bar-height;
+                value-text: "\{Math.round(self.value)} DIP";
+                edited => {
+                    Settings.bar-padding = (self.value - Settings.icon-size) / 2;
+                    Settings.changed();
+                }
+            }
+        }
+
+        SettingsRow {
+            icon: "\u{E8A9}";
+            title: @tr("Espaçamento");
+            description: @tr("Distância entre um ícone e o seguinte.");
+            Slider {
+                label: @tr("Espaçamento entre ícones");
+                minimum: 2;
+                maximum: 16;
+                value <=> Settings.icon-spacing;
+                value-text: "\{Math.round(self.value)} DIP";
+                edited => {
+                    Settings.changed();
+                }
+            }
+        }
+    }
+
+    SettingsGroup {
+        title: @tr("Posição");
+        SettingsRow {
+            first: true;
+            icon: "\u{E74B}";
+            title: @tr("Margem inferior");
+            description: Settings.primary-bar ? @tr("Também define a faixa reservada da barra principal.") : @tr("Distância entre a Dock e a borda inferior da tela, onde ela fica centralizada.");
+            Slider {
+                label: @tr("Margem inferior");
+                minimum: 0;
+                maximum: 24;
+                value <=> Settings.bottom-margin;
+                value-text: "\{Math.round(self.value)} DIP";
+                edited => {
+                    Settings.changed();
+                }
+            }
+        }
+    }
+}

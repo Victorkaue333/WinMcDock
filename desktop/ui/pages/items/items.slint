@@ -1,0 +1,342 @@
+// "Itens da Dock": the pinned apps in Dock order, with move and remove (RF-009 by keyboard),
+// and "Adicionar à Dock", a local picker over the installed apps.
+import { Tokens } from "../../tokens.slint";
+import { Settings, PinnedItem, CatalogItem } from "../../settings.slint";
+import { SettingsGroup, SettingsRow, Toggle, Button, IconButton, InfoBanner, SearchField, StatusTag } from "../../components.slint";
+import { PageHeader } from "../common.slint";
+
+// 28 px app icon, or a neutral glyph while the Dock has none.
+component AppGlyph inherits Rectangle {
+    in property <image> icon;
+    width: 28px;
+    height: 28px;
+    if root.icon.width > 0: Image {
+        width: parent.width;
+        height: parent.height;
+        source: root.icon;
+        image-fit: contain;
+        image-rendering: smooth;
+        accessible-role: none;
+    }
+    if root.icon.width == 0: Rectangle {
+        border-radius: Tokens.radius-control;
+        background: Tokens.surface-elevated;
+        Text {
+            text: "\u{ECAA}";
+            font-family: Tokens.icon-font;
+            font-size: Tokens.icon-nav;
+            color: Tokens.text-secondary;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+}
+
+component CatalogRow inherits Rectangle {
+    in property <CatalogItem> item;
+    in property <bool> first;
+    height: Tokens.row-h;
+    accessible-role: list-item;
+    accessible-label: root.item.pinned ? @tr("{}, já está na Dock", root.item.name) : root.item.name;
+    if !root.first: Rectangle {
+        y: 0px;
+        x: Tokens.space-4 + 28px + Tokens.space-3;
+        width: parent.width - self.x - Tokens.space-4;
+        height: 1px;
+        background: Tokens.border-subtle;
+    }
+
+    HorizontalLayout {
+        padding-left: Tokens.space-4;
+        padding-right: Tokens.space-3;
+        spacing: Tokens.space-3;
+        VerticalLayout {
+            alignment: center;
+            AppGlyph {
+                icon: root.item.icon;
+            }
+        }
+
+        Text {
+            horizontal-stretch: 1;
+            text: root.item.name;
+            color: Tokens.text-primary;
+            font-size: Tokens.text-body;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: none;
+        }
+
+        VerticalLayout {
+            alignment: center;
+            if root.item.pinned: StatusTag {
+                text: @tr("Na Dock");
+            }
+            if !root.item.pinned: IconButton {
+                glyph: "\u{E710}";
+                label: @tr("Adicionar {} à Dock", root.item.name);
+                clicked => {
+                    Settings.catalog-add(root.item.index);
+                }
+            }
+        }
+    }
+}
+
+component PinRow inherits Rectangle {
+    in property <PinnedItem> item;
+    in property <int> index;
+    in property <int> count;
+    // Empty target = packaged app; its raw AppUserModelID is not shown (pages/items/mod.rs pin_target_text).
+    private property <string> target-text: root.item.target == "" ? @tr("App da Microsoft Store ou do Windows") : root.item.target;
+    height: Tokens.row-h-tall;
+    accessible-role: list-item;
+    accessible-label: root.item.name;
+    accessible-description: root.target-text;
+    if root.index > 0: Rectangle {
+        y: 0px;
+        x: Tokens.space-4 + 28px + Tokens.space-3;
+        width: parent.width - self.x - Tokens.space-4;
+        height: 1px;
+        background: Tokens.border-subtle;
+    }
+
+    HorizontalLayout {
+        padding-left: Tokens.space-4;
+        padding-right: Tokens.space-3;
+        spacing: Tokens.space-3;
+        VerticalLayout {
+            alignment: center;
+            AppGlyph {
+                icon: root.item.icon;
+            }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Text {
+                text: root.item.name;
+                color: Tokens.text-primary;
+                font-size: Tokens.text-body;
+                overflow: elide;
+                accessible-role: none;
+            }
+
+            Text {
+                text: root.target-text;
+                color: Tokens.text-secondary;
+                font-size: Tokens.text-small;
+                overflow: elide;
+                accessible-role: none;
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                spacing: Tokens.space-1;
+                IconButton {
+                    glyph: "\u{E70E}";
+                    label: @tr("Mover {} para cima", root.item.name);
+                    enabled: root.index > 0;
+                    clicked => {
+                        Settings.pin-move(root.index, root.index - 1);
+                    }
+                }
+
+                IconButton {
+                    glyph: "\u{E70D}";
+                    label: @tr("Mover {} para baixo", root.item.name);
+                    enabled: root.index < root.count - 1;
+                    clicked => {
+                        Settings.pin-move(root.index, root.index + 1);
+                    }
+                }
+
+                IconButton {
+                    glyph: "\u{E74D}";
+                    label: @tr("Remover {} da Dock", root.item.name);
+                    clicked => {
+                        Settings.pin-remove(root.index);
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component ItemsPage inherits VerticalLayout {
+    spacing: Tokens.space-5;
+    PageHeader {
+        title: @tr("Itens da Dock");
+        subtitle: @tr("Os apps fixados, na ordem em que aparecem na Dock. As mudanças valem na hora.");
+    }
+
+    SettingsGroup {
+        title: @tr("Apps fixados");
+        if Settings.pinned-items.length == 0: Rectangle {
+            height: 112px;
+            VerticalLayout {
+                alignment: center;
+                spacing: Tokens.space-2;
+                Text {
+                    text: "\u{E718}";
+                    font-family: Tokens.icon-font;
+                    font-size: Tokens.text-title-page;
+                    color: Tokens.text-secondary;
+                    horizontal-alignment: center;
+                    accessible-role: none;
+                }
+
+                Text {
+                    text: @tr("Nenhum app fixado");
+                    color: Tokens.text-primary;
+                    font-size: Tokens.text-body;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                }
+
+                Text {
+                    text: @tr("Escolha um app em Adicionar à Dock ou solte um na Dock.");
+                    color: Tokens.text-secondary;
+                    font-size: Tokens.text-small;
+                    horizontal-alignment: center;
+                }
+            }
+        }
+        if Settings.pinned-items.length > 0: VerticalLayout {
+            accessible-role: list;
+            accessible-label: @tr("Apps fixados");
+            for item[i] in Settings.pinned-items: PinRow {
+                item: item;
+                index: i;
+                count: Settings.pinned-items.length;
+            }
+        }
+    }
+
+    SettingsGroup {
+        title: @tr("Adicionar à Dock");
+        SettingsRow {
+            first: true;
+            icon: "\u{E896}";
+            title: @tr("Importar da barra do Windows");
+            description: @tr("Adiciona os apps fixados na barra de tarefas; os que já estão na Dock não se repetem.");
+            Button {
+                text: @tr("Importar");
+                a11y-label: @tr("Importar da barra do Windows");
+                clicked => {
+                    Settings.import-taskbar();
+                }
+            }
+        }
+        VerticalLayout {
+            padding: Tokens.space-3;
+            padding-bottom: Tokens.space-2;
+            SearchField {
+                placeholder: @tr("Pesquisar apps instalados");
+                text <=> Settings.catalog-query;
+                edited(t) => {
+                    Settings.catalog-search(t);
+                }
+            }
+        }
+
+        if Settings.catalog-items.length == 0: Rectangle {
+            height: 96px;
+            VerticalLayout {
+                alignment: center;
+                spacing: Tokens.space-1;
+                Text {
+                    text: Settings.catalog-total == 0 ? @tr("Nenhum app instalado na lista") : @tr("Nenhum app corresponde a “{}”", Settings.catalog-query);
+                    color: Tokens.text-primary;
+                    font-size: Tokens.text-body;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                }
+
+                Text {
+                    text: Settings.catalog-total == 0 ? @tr("Os apps instalados aparecem aqui assim que o Windows os informar.") : @tr("Tente outro nome.");
+                    color: Tokens.text-secondary;
+                    font-size: Tokens.text-small;
+                    horizontal-alignment: center;
+                }
+            }
+        }
+        // Own scroll area, so a long catalog does not push the page down.
+        if Settings.catalog-items.length > 0: Flickable {
+            height: min(6, Settings.catalog-items.length) * Tokens.row-h;
+            accessible-role: list;
+            accessible-label: @tr("Apps instalados");
+            VerticalLayout {
+                for item[i] in Settings.catalog-items: CatalogRow {
+                    item: item;
+                    first: i == 0;
+                }
+            }
+        }
+    }
+
+    SettingsGroup {
+        title: @tr("Itens do sistema");
+        SettingsRow {
+            first: true;
+            icon: "\u{E8A9}";
+            title: @tr("Iniciar");
+            description: @tr("Abre o menu Iniciar do Windows.");
+            Toggle {
+                label: @tr("Mostrar Iniciar na Dock");
+                checked <=> Settings.show-start;
+                toggled => {
+                    Settings.changed();
+                }
+            }
+        }
+
+        SettingsRow {
+            icon: "\u{E721}";
+            title: @tr("Pesquisar");
+            description: @tr("Abre a pesquisa do Windows.");
+            Toggle {
+                label: @tr("Mostrar Pesquisar na Dock");
+                checked <=> Settings.show-search;
+                toggled => {
+                    Settings.changed();
+                }
+            }
+        }
+
+        SettingsRow {
+            icon: "\u{E7C4}";
+            title: @tr("Visão de tarefas");
+            description: @tr("Mostra as janelas abertas e as áreas de trabalho.");
+            Toggle {
+                label: @tr("Mostrar Visão de tarefas na Dock");
+                checked <=> Settings.show-task-view;
+                toggled => {
+                    Settings.changed();
+                }
+            }
+        }
+
+        SettingsRow {
+            icon: "\u{E74D}";
+            title: @tr("Lixeira");
+            description: @tr("Abre a Lixeira; o ícone mostra se ela tem itens.");
+            Toggle {
+                label: @tr("Mostrar Lixeira na Dock");
+                checked <=> Settings.show-trash;
+                toggled => {
+                    Settings.changed();
+                }
+            }
+        }
+    }
+
+    InfoBanner {
+        kind: 0;
+        text: @tr("Você também pode arrastar apps direto para a Dock para fixá-los, e reordenar arrastando os ícones na própria Dock.");
+    }
+}
